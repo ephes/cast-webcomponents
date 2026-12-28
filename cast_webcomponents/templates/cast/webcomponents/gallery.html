@@ -1,0 +1,28 @@
+{% load i18n l10n %}
+{% if render_for_feed %}
+  {% for entry in gallery_entries %}<figure><img src="{{ entry.image.modal.src.jpeg }}" alt="{{ entry.image.default_alt_text }}">{% if entry.caption %}<figcaption>{{ entry.caption }}</figcaption>{% endif %}</figure>{% endfor %}
+{% else %}
+  <cast-gallery><ul class="gallery">
+    {% for entry in gallery_entries %}
+      {% with image=entry.image %}
+        <li>
+          <figure>
+            <a
+              href="{{ image.modal.src.jpeg }}"
+              data-srcset="{{ image.modal.srcset.jpeg }}"
+              data-avif="{{ image.modal.srcset.avif }}"
+              data-width="{{ image.modal.width|unlocalize }}"
+              data-height="{{ image.modal.height|unlocalize }}"
+            >
+              <picture>
+                <source srcset="{{ image.thumbnail.srcset.avif }}" type="image/avif" sizes="calc({{ image.thumbnail.sizes }} * 1.8)">
+                <img src="{{ image.thumbnail.src.jpeg }}" srcset="{{ image.thumbnail.srcset.jpeg }}" sizes="calc({{ image.thumbnail.sizes }} * 1.8)" width="{{ image.thumbnail.width }}" height="{{ image.thumbnail.height }}" alt="{% if image.default_alt_text %}{{ image.default_alt_text }}{% else %}{% blocktranslate with number=forloop.counter %}Open image {{ number }}{% endblocktranslate %}{% endif %}" loading="lazy" decoding="async">
+              </picture>
+            </a>
+            {% if entry.caption %}<figcaption>{{ entry.caption }}</figcaption>{% endif %}
+          </figure>
+        </li>
+      {% endwith %}
+    {% endfor %}
+  </ul></cast-gallery>
+{% endif %}

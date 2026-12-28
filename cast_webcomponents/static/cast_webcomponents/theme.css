@@ -1,0 +1,659 @@
+/*
+ * cast-webcomponents: every page is a printed form that the server has filled in.
+ *
+ * --entry  what the server wrote: titles, text. A light slab serif in blue-black.
+ * --ink    what the form prints: captions, rules, buttons. A condensed sans in green.
+ * --stamp  the date a post came in. Nothing else is red.
+ * --blank  white: a field that is yours to fill in or tick.
+ *
+ * Each kind of page has its own paper. The dark mode is the carbon paper between the sheets.
+ */
+
+/* Fonts */
+
+@font-face {
+  font-family: "Vordruck Entry";
+  src: url("fonts/vordruck-entry.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Vordruck Entry";
+  src: url("fonts/vordruck-entry-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Vordruck Entry";
+  src: url("fonts/vordruck-entry-italic.woff2") format("woff2");
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Vordruck Label";
+  src: url("fonts/vordruck-label.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+/* Local fonts with the measures of the real ones, so nothing moves when those arrive. */
+@font-face {
+  font-family: "Entry Fallback";
+  src: local("Georgia");
+  size-adjust: 100.5%;
+  ascent-override: 94.0%;
+  descent-override: 25.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Entry Fallback";
+  src: local("Georgia Bold");
+  font-weight: 700;
+  size-adjust: 98.1%;
+  ascent-override: 96.3%;
+  descent-override: 26.0%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Entry Fallback";
+  src: local("Georgia Italic");
+  font-style: italic;
+  size-adjust: 104.4%;
+  ascent-override: 90.5%;
+  descent-override: 24.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Label Fallback";
+  src: local("Arial Narrow Bold"), local("Liberation Sans Narrow Bold");
+  font-weight: 400 700;
+  size-adjust: 100.6%;
+  ascent-override: 93.9%;
+  descent-override: 25.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Label Fallback Wide";
+  src: local("Arial Bold"), local("Roboto Bold"), local("Liberation Sans Bold");
+  font-weight: 400 700;
+  size-adjust: 82.5%;
+  ascent-override: 114.5%;
+  descent-override: 30.9%;
+  line-gap-override: 0%;
+}
+
+/* Papers and inks */
+
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f8f0a8, #10173a);
+  --ink: light-dark(#14584a, #a9b9ff);
+  --entry: light-dark(#1b1d36, #e8ecff);
+  --stamp: light-dark(#b5261e, #ff9f8e);
+  --blank: light-dark(#fff, #070b20);
+
+  /* The same for the elements with a style of their own. */
+  --cast-paper: var(--paper);
+  --cast-ink: var(--ink);
+  --cast-entry: var(--entry);
+  --cast-blank: var(--blank);
+  --cast-stamp: var(--stamp);
+  --cast-label-font: var(--sans);
+  --cast-entry-font: var(--serif);
+
+  --serif: "Vordruck Entry", "Entry Fallback", Georgia, serif;
+  --sans: "Vordruck Label", "Label Fallback", "Label Fallback Wide", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --gutter: clamp(1rem, 4vw, 4rem);
+  --pad: clamp(.75rem, 1.4vw, 1.25rem);
+  /* Prose: a column for the captions, one for the text, and what is left for wide things. */
+  --caption: clamp(10.5rem, 18vw, 21rem);
+  --gap: clamp(1.5rem, 2.5vw, 2.5rem);
+  --measure: 41rem;
+  --spare: clamp(0rem, 100vw - 2 * var(--gutter) - var(--caption) - var(--gap) - var(--measure) - 1rem, 24rem);
+}
+html {
+  --rule: color-mix(in oklab, var(--ink) 42%, var(--paper));
+  --tint: color-mix(in oklab, var(--ink) 10%, var(--paper));
+}
+:root:has(.sheet--post) {
+  --paper: light-dark(#e0f0df, #14171a);
+  --ink: light-dark(#14584a, #b9c6c0);
+  --entry: light-dark(#1b1d36, #ecefea);
+  --blank: light-dark(#fff, #08090a);
+}
+:root:has(.sheet--episode) {
+  --paper: light-dark(#f9dbdf, #1f1236);
+  --ink: light-dark(#14584a, #cfb2ff);
+  --entry: light-dark(#1b1d36, #f1e9ff);
+  --blank: light-dark(#fff, #0f071d);
+}
+:root:has(.sheet--transcript) {
+  --paper: light-dark(#dbeaf6, #0b2028);
+  --ink: light-dark(#14584a, #8fd0e2);
+  --entry: light-dark(#1b1d36, #e2f3f8);
+  --blank: light-dark(#fff, #041015);
+}
+:root:has(.sheet--feed, .sheet--newsletter) {
+  --paper: light-dark(#f8dda6, #26160d);
+  --ink: light-dark(#14584a, #ecbd96);
+  --entry: light-dark(#1b1d36, #faeee3);
+  --blank: light-dark(#fff, #120904);
+}
+:root:has(.sheet--plain) {
+  --paper: light-dark(#ebebe4, #181818);
+  --ink: light-dark(#14584a, #c3c3bc);
+  --entry: light-dark(#1b1d36, #efefea);
+  --blank: light-dark(#fff, #0a0a0a);
+}
+:root:has(.sheet--error) {
+  --paper: light-dark(#fbcfbb, #2b0d10);
+  --ink: light-dark(#14584a, #ffb0a6);
+  --entry: light-dark(#1b1d36, #ffecea);
+  --blank: light-dark(#fff, #150506);
+}
+:root[data-theme="light"] { color-scheme: light }
+:root[data-theme="dark"] { color-scheme: dark }
+
+/* Elements */
+
+*, ::before, ::after { box-sizing: border-box }
+
+html {
+  background: var(--paper);
+  color: var(--entry);
+  font: 100%/1.55 var(--serif);
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  accent-color: var(--ink);
+}
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  margin: 0;
+  font-size: 1.1875rem;
+  overflow-wrap: break-word;
+}
+#content { flex: 1; min-width: 0 }
+main { display: block; padding: clamp(1rem, 3vw, 2.5rem) var(--gutter) 4rem }
+
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure, blockquote, pre, fieldset { margin: 0 }
+h1, h2, h3, h4 { font-weight: 400; line-height: 1.12; text-wrap: balance }
+h1 { font-size: clamp(2.25rem, 1.3rem + 4vw, 4.75rem); line-height: 1.02; letter-spacing: -.012em; text-wrap: pretty; hyphens: auto; hyphenate-limit-chars: 15 7 8 }
+h2 { font-size: clamp(1.75rem, 1.4rem + 1.3vw, 2.5rem) }
+h3 { font-size: 1.5rem }
+h4 { font-size: 1.25rem }
+img, video, iframe, audio { max-width: 100% }
+img, video { height: auto; vertical-align: middle }
+fieldset { min-width: 0; padding: 0; border: 0 }
+small { font-size: inherit }
+[hidden] { display: none !important }
+cast-search, cast-timeline, cast-gallery, cast-include, cast-comments { display: block }
+cast-menu, cast-appearance, cast-copy, cast-share { display: contents }
+
+a, button.link { color: inherit; text-decoration: underline 1px var(--ink); text-underline-offset: .18em }
+:is(a, button.link):hover { background: var(--blank); text-decoration-thickness: 2px }
+:focus-visible { outline: 3px solid var(--entry); outline-offset: 2px }
+/* Fields and bars that fill their place show the focus inside. */
+:is(.masthead, .links--large) :focus-visible, summary:focus-visible, .field > button:focus-visible { outline-offset: -4px }
+:is(.field > button, .site-links [aria-current]):focus-visible { outline-color: var(--paper); outline-offset: -6px }
+
+button, input, select, textarea { margin: 0; font: inherit; color: inherit; border-radius: 0 }
+button, summary { cursor: pointer }
+button:disabled { cursor: default }
+button {
+  min-height: 2.75rem;
+  padding: .5rem 1.1rem;
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  color: var(--paper);
+  font: 1.0625rem/1.2 var(--sans);
+}
+button:hover { background: var(--entry) }
+button.link { min-height: 1.5rem; padding: 0; background: none; border: 0; font: inherit }
+
+input, select, textarea { width: 100%; min-height: 2.75rem; padding: .4rem .6rem; background: var(--blank); border: 1px solid var(--ink) }
+:is(input[type="radio"], input[type="checkbox"]) { width: 1.25rem; min-height: 1.25rem; vertical-align: -.2em }
+textarea { display: block; resize: vertical }
+::placeholder { color: var(--ink); opacity: 1 }
+
+table { border-collapse: collapse; font-size: 1.0625rem; line-height: 1.35 }
+th, td { padding: .5rem .75rem; border: 1px solid var(--ink); text-align: start; vertical-align: top }
+thead th { font: .875rem/1.25 var(--sans); color: var(--ink) }
+
+/* Captions and fields */
+
+.label, legend, .site-links, .menu > summary, .site-foot, .links, .more, .paging, .result, .comment-head,
+.comment-tools, .turn-head, .notice, .empty, .reply-note, .field--back, .cast-newsletter-note, .cast-newsletter-form label { font-family: var(--sans); font-size: 1.0625rem }
+.label, legend, .cast-newsletter-form label {
+  display: block;
+  padding: 0;
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: .01em;
+}
+.value { font: 1.375rem/1.2 var(--serif) }
+.field { min-width: 0; padding: .5rem var(--pad) var(--pad) }
+:is(.links, .ticks, .people, .site-links, .turns, .comment-list, .gallery, .paging ol, .chapters ol, .theme-form ul, .site-foot ul) { list-style: none; padding: 0 }
+.links { display: flex; flex-wrap: wrap; gap: .15rem 1rem; line-height: 1.625rem }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.skip-link { position: absolute; z-index: 9; top: -4rem; left: 0; padding: .6rem 1rem; background: var(--entry); color: var(--paper); font-family: var(--sans) }
+.skip-link:focus { top: 0 }
+@media (scripting: none) { .needs-js, .menu--appearance { display: none !important } }
+
+/* A box draws its top and left rule, each field its right and bottom one. So neighbours share
+   their rules however they wrap, and a field that a page does not have leaves no hole. */
+.head, .head-row, .player, .filter-form, .facets, .comment-fields, .closing { display: flex; flex-wrap: wrap }
+.head, .player, .filter-form, .comment-fields, .closing { border: solid var(--ink); border-width: 1px 0 0 1px }
+.head + .player, .head + .filters .filter-form, .head + .field, .filter-form, .head--entry { border-top: 0 }
+:where(.head, .head-row, .player, .filter-form, .facets, .comment-fields, .closing) > :where(.field, .downloads, .tear-off) {
+  flex: 1 1 auto;
+  border: solid var(--ink);
+  border-width: 0 1px 1px 0;
+}
+
+/* A white field with its caption in the corner. All of it takes the click. */
+:is(.field:has(> :is(input:not([type="hidden"]), textarea)), .cast-newsletter-form p:has(> input)) {
+  position: relative;
+  display: flex;
+  padding: 0;
+  background: var(--blank);
+
+  > label { position: absolute; z-index: 1; top: .5rem; left: var(--pad); pointer-events: none }
+  > :is(input, textarea) { flex: 1; min-width: 0; min-height: 4.25rem; padding: 1.75rem var(--pad) .5rem; background: none; border: 0; outline: 0 }
+  > textarea { min-height: 14rem; line-height: 1.75rem; background: linear-gradient(transparent calc(1.75rem - 1px), var(--rule) 0) 0 0 / 100% 1.75rem local content-box }
+  &:focus-within { z-index: 1; outline: 3px solid var(--entry) }
+}
+
+/* Boxes to tick: links, buttons and radio buttons, crossed as with a pen. */
+.tick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: .55em;
+  min-height: 1.75rem;
+  padding: 0;
+  background: none !important;
+  border: 0;
+  color: var(--entry);
+  font: 1.0625rem/1.25 var(--sans);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+
+  & small { color: var(--ink) }
+  & input { position: absolute; width: 1.0625rem; min-height: 0; height: 1.0625rem; opacity: 0 }
+  &:hover { text-decoration: underline 2px var(--ink) }
+  &:has(:focus-visible) { outline: 3px solid var(--entry); outline-offset: 2px }
+}
+.tick::before, .chapters a::before { content: ""; flex: none; width: 1.0625rem; height: 1.0625rem; background: var(--blank); border: 1.5px solid var(--ink) }
+.tick:is([aria-current="true"], :has(:checked))::after, .chapters [aria-current="true"]::after {
+  content: "";
+  position: absolute;
+  top: .875rem;
+  left: -.125rem;
+  width: 1.375rem;
+  height: 1.375rem;
+  translate: 0 -54%;
+  background: var(--entry);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M3 3.6c4.600 4.200 10.500 9.900 15.800 15.700M19.200 2.400C14 7.800 8 14 2.600 19.200'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Head and foot of every page */
+
+.masthead { display: flex; justify-content: space-between; padding-inline: calc(var(--gutter) - .9rem); border-bottom: 1px solid var(--ink) }
+.site-links { display: flex; flex-wrap: wrap }
+.site-links a, .menu > summary { display: flex; align-items: center; min-height: 2.75rem; padding: .25rem .9rem; color: var(--ink); line-height: 1.2; text-decoration: none }
+.site-links [aria-current="page"] { background: var(--ink); color: var(--paper) }
+.masthead-tools { display: flex; flex: none }
+.menu { position: relative }
+.menu > summary:hover, .menu[open] > summary { background: var(--blank) }
+summary { list-style: none }
+summary::-webkit-details-marker { display: none }
+summary::after {
+  content: "";
+  flex: none;
+  width: .5rem;
+  height: .5rem;
+  margin: -.25rem .2rem 0 .6rem;
+  border: solid var(--ink);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+details[open] > summary::after { rotate: 225deg; translate: 0 .3rem }
+.menu-panel {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  right: 0;
+  min-width: 11rem;
+  padding: .75rem .9rem;
+  background: var(--blank);
+  border: 1px solid var(--ink);
+
+  & legend { float: left; margin-bottom: .25rem }
+  & .tick { display: flex; clear: both; width: 100%; min-height: 2.25rem; white-space: nowrap }
+  & .tick::after { top: 50% }
+}
+.site-foot { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; padding: 1rem var(--gutter) 1.5rem }
+.site-foot:has(a) { border-top: 1px solid var(--ink) }
+.site-foot :is(ul, p, nav) { display: contents }
+
+/* The stamp */
+
+.entry:nth-child(3n + 2) .stamp { --cast-stamp-turn: 2.5deg; translate: .35rem .1rem }
+.entry:nth-child(3n) .stamp { --cast-stamp-turn: -1.5deg; translate: -.2rem .2rem }
+/* Lists of posts */
+
+.head--list { display: grid; grid-template-columns: minmax(0, 1fr) auto }
+.head--list > .field--title { grid-area: 1 / 1 / 2 / -1 }
+.head--list:has(> .field--cover) > .field--title { grid-column: 1 }
+.head--list > .field--cover { grid-area: 1 / 2; width: clamp(6.5rem, 18vw, 15rem); padding: clamp(.5rem, 1vw, .75rem) }
+.head--list h1 { font-size: clamp(2.75rem, 1.4rem + 7vw, 7.5rem); line-height: .95 }
+.head-row { grid-column: 1 / -1 }
+.head-row > .field--about { flex: 5 1 17rem }
+.head-row > .field--subscribe { flex: 6 1 17rem }
+.head-row > .field--profiles { flex: 3 1 12rem }
+.field--about .prose { max-width: 34rem; line-height: 1.4 }
+.cover { display: block; width: 100% }
+
+.filters { display: block }
+.filter-form { position: relative }
+.field--search { flex: 1 1 22rem }
+.filter-form > .facets { flex: 1 1 auto }
+.facets > .field { padding: 0 }
+.facet > summary, .facets > :is(.field--order, .field--reset) { min-height: 4.25rem; padding: .5rem var(--pad) .6rem }
+.facet > summary { display: grid; grid-template-columns: 1fr auto; align-content: start; align-items: center; padding-right: .5rem }
+.facet > summary .label { grid-column: 1 / -1 }
+.facet > summary:hover, .facet[open] > summary { background: var(--blank) }
+.facet > .ticks {
+  position: absolute;
+  z-index: 4;
+  top: 100%;
+  left: -1px;
+  right: 0;
+  max-height: min(60vh, 32rem);
+  overflow: auto;
+  padding: var(--pad);
+  columns: 11rem;
+  background: var(--blank);
+  border: 1px solid var(--ink);
+}
+.facet .ticks li { break-inside: avoid }
+.field--order .ticks { display: flex; flex-wrap: wrap; column-gap: 1.25rem }
+
+.result { display: flex; gap: .5rem; align-items: baseline; margin: 2.25rem 0 .4rem }
+.result b { font-weight: 400 }
+.entries { display: grid; gap: clamp(3rem, 5vw, 4.5rem) }
+
+/* An entry is a strip of fields, and its beginning below. */
+.entry { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; min-width: 0 }
+.entry > .head { display: contents }
+.entry > .head > .field { border: solid var(--ink); border-width: 0 1px 1px 0; transition: background-color .4s }
+.entry > .head > .field--title { position: relative; grid-column: 1 / -1; padding-bottom: 1rem; border-width: 1px }
+.entry > .head > .field--title:hover { background: var(--blank); transition: none }
+.entry > .head > .field--date { grid-column: 1; border-left-width: 1px }
+.entry h2 a { background: none; text-decoration: none }
+.entry h2 a::after { content: ""; position: absolute; inset: 0 }
+.entry h2 a:focus-visible { outline: 0 }
+.entry h2 a:focus-visible::after { outline: 3px solid var(--entry) }
+.entry > :is(.body, .more) { grid-column: 1 / -1; padding: 1.1rem var(--pad) 0; border: 0 }
+.entry > .body { max-width: calc(var(--measure) + 2 * var(--pad)); font-size: 1.125rem }
+.entry p:has(+ :is(ul, ol)) { break-after: avoid }
+.entry li { break-inside: avoid }
+
+/* A long overview stops at its first heading. The whole text is on the page of the post. */
+.entry .block > :is(h1, h2, h3, h4), .entry .block > :is(h1, h2, h3, h4) ~ *,
+.entry .block:has(> :is(h1, h2, h3, h4)) ~ .block, .entry .block:has(> section > :is(h1, h2, h3, h4)) { display: none }
+
+.paging { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 3.5rem }
+.paging ol { display: flex; flex-wrap: wrap; padding: 0 0 1px 1px }
+.paging :is(a, span) { display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; margin: 0 0 -1px -1px; padding: 0 .9rem; border: 1px solid var(--ink); text-decoration: none }
+.paging [aria-current] { background: var(--ink); color: var(--paper) }
+
+/* Audio. The player itself is an element with a style of its own, see elements/player.css. */
+
+cast-player { outline: 0 }
+/* The dock keeps the paper of the episodes on every page: it is a piece of one. */
+cast-dock { --cast-paper: initial; --cast-ink: initial; --cast-entry: initial; --cast-blank: initial }
+@media (scripting: none) { .entry > cast-player { grid-column: 1 / -1 } }
+/* Perforated above and below: along these lines the field can be torn out. */
+.player > cast-player { flex: 1 1 100%; min-width: 0; border: dashed var(--ink); border-width: 2px 1px 2px 0; border-right-style: solid; margin-top: -1px }
+.entry > cast-player { border: solid var(--ink); border-width: 0 1px 1px 0 }
+
+.tear-off { flex: 1 1 100% !important; min-width: 0 }
+.tear-off > summary { display: flex; align-items: center; min-height: 2.75rem; padding: .3rem var(--pad); font: 1.0625rem/1.25 var(--sans) }
+.tear-off > summary:hover { background: var(--blank) }
+.tear-off-body { padding: .25rem var(--pad) var(--pad) }
+.tear-off pre { margin: .75rem 0; padding: 1rem; overflow-x: auto; background: var(--blank); border: 1px solid var(--ink); line-height: 1.5 }
+.downloads { display: flex; flex-wrap: wrap; flex: 1 1 100%; align-items: baseline; gap: .1rem 1rem; padding: .5rem var(--pad) }
+audio { display: block; width: 100%; height: 4.25rem }
+
+.chapters, .transcript-field { padding: 0; border: solid var(--ink); border-width: 0 1px 1px }
+:is(.chapters, .transcript-field) > summary { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; padding: .3rem var(--pad) }
+:is(.chapters, .transcript-field) > summary:hover { background: var(--blank) }
+.chapters ol { columns: 22rem; column-gap: var(--gap); padding: .25rem var(--pad) var(--pad) }
+.chapters li { break-inside: avoid }
+.chapters a { position: relative; display: flex; gap: .75rem; padding: .3rem 0; line-height: 1.35; text-decoration: none }
+.chapters a::before { margin-top: .22rem }
+.chapters a[aria-current="true"]::after { top: 1.1rem }
+.chapters time { flex: none; min-width: 3.4rem; color: var(--ink); font: 1.0625rem/1.5 var(--sans) }
+
+html[data-dock] body { padding-bottom: 4.5rem }
+
+/* Text */
+
+.block > * + *, .block + .block, .body > * + * { margin-top: 1em }
+/* Site pages without any classes are text as well, with or without one box around everything. */
+:is(.prose, .sheet--plain :where(main, main > div:only-child)) {
+  > * + * { margin-top: 1em }
+  & p:empty { display: none }
+  & p:empty:first-child + * { margin-top: 0 }
+  & p { orphans: 3; widows: 3 }
+  & :is(ul, ol) { padding-left: 1.3em }
+  & li + li, & li > :is(ul, ol) { margin-top: .25em }
+  & li::marker { color: var(--ink) }
+  & :is(h2, h3, h4) { margin: 1.5em 0 .35em; hyphens: auto }
+  & :is(h2, h3, h4) + * { margin-top: .5em }
+  & :is(h2, h3, h4) a { display: inline-block; min-height: 1.625rem; line-height: 1.3 }
+  & :is(b, strong) { font-weight: 700 }
+  & blockquote { padding-left: 1.5rem; font-style: italic }
+  & blockquote + * { margin-top: 1.5em }
+  & hr { margin: 2em 0; border: 0; border-top: 1px dashed var(--ink) }
+  & table { display: block; overflow-x: auto }
+  & :is(iframe, video) { display: block; width: 100% }
+  & iframe { height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--ink) }
+}
+/* Their first heading is the title field. Bare text cannot carry a width, so the padding of the sheet holds the measure. */
+.sheet--plain { --indent: 0rem; container-type: inline-size }
+.sheet--plain :is(h2, h3, h4) + :is(h2, h3, h4) { margin-top: 1.5em }
+.sheet--plain ul:has(> li > form) { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; list-style: none; & li { margin: 0 } }
+.sheet--plain > main { padding-right: max(var(--gutter), 100% - var(--gutter) - var(--indent) - var(--measure)); padding-left: calc(var(--gutter) + var(--indent)) }
+.sheet--plain > main > :is(h1, h2):first-child, .sheet--plain > main > div:only-child > :is(h1, h2):first-child {
+  width: calc(100cqw - 2 * var(--gutter));
+  margin: 0 0 1.75rem calc(-1 * var(--indent));
+  padding: 1rem var(--pad) calc(var(--pad) * 1.1);
+  border: 1px solid var(--ink);
+  font-size: clamp(2.25rem, 1.3rem + 4vw, 4.75rem);
+  line-height: 1.02;
+}
+:is(code, kbd, samp, pre) { font-family: var(--mono); font-size: .84em }
+.prose :is(iframe, video) { display: block; width: 100% }
+.prose iframe { height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--ink) }
+.post > .body { max-width: var(--measure); margin-top: 2.5rem }
+
+/* A picture is glued into its field. */
+.block-image a { display: table; max-width: 100%; padding: .5rem; border: 1px solid var(--ink) }
+.gallery { display: flex; flex-wrap: wrap; padding: 0 0 1px 1px !important }
+.gallery li { margin: 0 0 -1px -1px !important; border: 1px solid var(--ink) }
+.gallery a { display: block; padding: .5rem }
+.gallery img { width: auto; height: clamp(5.5rem, 24vw, 9rem) }
+.gallery figcaption { max-width: 14rem; padding: 0 .5rem .5rem; color: var(--ink); font: .875rem/1.25 var(--sans) }
+
+/* Listings come on continuous paper. */
+.highlight {
+  --bar: light-dark(#eef6ee, #14191a);
+  overflow-x: auto;
+  padding: 1.6em 1.25rem;
+  background: repeating-linear-gradient(transparent 0 3.2em, var(--bar) 0 6.4em) var(--blank);
+  border: 1px solid var(--ink);
+  font-size: .875rem;
+  line-height: 1.6;
+
+  & pre { width: max-content; min-width: 100%; font-size: 1em }
+  & :is(.c, .c1, .cm, .cs, .ch, .go) { color: light-dark(#5a6660, #96a39c) }
+  & :is(.k, .kn, .kd, .kr, .kt, .ow, .nt, .cp) { color: light-dark(#14584a, #8fd6b8) }
+  & :is(.s, .s1, .s2, .sa, .sb, .sd, .se, .sh, .si, .sr, .sx, .gi) { color: light-dark(#7d4800, #f0c07f) }
+  & :is(.m, .mi, .mf, .mh, .mo, .kc, .bp, .l) { color: light-dark(#1d4f9c, #9fc3ff) }
+  & :is(.nf, .fm, .nc, .ne, .gh, .gu) { color: light-dark(#6a2c87, #dcb2f5) }
+  & :is(.nb, .nd, .na, .nv, .py, .gp) { color: light-dark(#1f5f7a, #8fcfe6) }
+  & :is(.gd, .err, .gr) { color: light-dark(#a3231b, #ff9f8e) }
+  & :is(.k, .kd, .kn, .nt, .gh, .gs) { font-weight: 600 }
+  & :is(.c, .c1, .cm, .ge) { font-style: italic }
+}
+
+/* Who takes part */
+.people { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem }
+.people li { display: flex; align-items: center; gap: .6rem; line-height: 1.2 }
+.people img { width: 2.5rem; border: 1px solid var(--ink) }
+.people small { display: block; color: var(--ink); font: .875rem/1.25 var(--sans) }
+.head > .field--title { flex: 1 1 100%; padding-bottom: calc(var(--pad) * 1.1) }
+.head > .field--people { flex: 2 1 auto }
+.head > .field--terms { flex: 4 1 15rem }
+.field--back { display: flex; align-items: center; padding-block: .5rem }
+
+/* What was said: caption and entry, a thousand times */
+.transcript .turns { margin-top: 2rem }
+.transcript-body > .turns { padding: 0 var(--pad) var(--pad) }
+.transcript-body > p { padding: .25rem var(--pad) var(--pad) }
+.turn { padding: .7rem 0; border-top: 1px solid var(--rule); content-visibility: auto; contain-intrinsic-size: auto 7rem }
+.turn--same { padding-top: 0 }
+.turn:first-child, .turn--same { border-top: 0 }
+.turn-head { display: flex; gap: .75rem; align-items: baseline; line-height: 1.75rem }
+.turn-head b { font-weight: 400 }
+
+/* Comments */
+
+.comments { margin-top: 4.5rem }
+.comments > h2 small { color: var(--ink); font: 1.0625rem/1 var(--sans) }
+.empty { margin-top: 1rem }
+.comment-list { margin-top: 1.25rem }
+.comment { --in: calc(var(--depth, 0) * clamp(.9rem, 4vw, 1.5rem)); margin-left: var(--in); padding: .6rem 0 1.25rem; border-top: 1px solid var(--ink) }
+.comment--depth-1 { --depth: 1 }
+.comment--depth-2 { --depth: 2 }
+.comment--depth-3 { --depth: 3 }
+.comment:target { background: var(--blank) }
+.comment-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; margin-bottom: .25rem; line-height: 1.85rem }
+.comment-head b { font-weight: 400 }
+.comment-head :is(time, small) { color: var(--ink); font-size: .875rem }
+.comment-tools { display: flex; gap: 1rem; margin-top: .4rem }
+.comment form { margin-top: 1rem }
+.comment form button { margin-top: .5rem }
+
+.comment-form { margin-top: 3rem; max-width: var(--measure) }
+.comment-form > h3 { margin-bottom: .75rem; color: var(--entry); font: 1.5rem/1.15 var(--serif); letter-spacing: 0 }
+.reply-note { margin-bottom: .5rem }
+.reply-note b { font-weight: 400 }
+.comment-fields > .field { flex: 1 1 16rem }
+.comment-fields > .field--comment { flex-basis: 100% }
+.comment-form > button { margin-top: 1rem }
+
+.notice { padding: .75rem var(--pad); background: var(--tint); border: 1px solid var(--ink) }
+.notice--error { background: var(--blank); border-color: var(--stamp); color: var(--stamp) }
+.comment-form > .notice { margin-top: 1rem }
+.closing { margin-top: 4.5rem }
+.closing > .field--share { flex: 9 1 16rem }
+
+/* Subscribe, newsletter, errors */
+
+.sheet--feed section.field { padding: 1.5rem 0; border-bottom: 1px solid var(--ink) }
+.sheet--feed section > h2 { margin-bottom: .6rem }
+.sheet--feed table { width: 100%; margin-top: 1rem }
+.sheet--feed td .link { text-align: start }
+.links--large { gap: 0; border: solid var(--ink); border-width: 1px 0 0 1px }
+.links--large li { flex: 1 1 max(9.5rem, 30%); border: solid var(--ink); border-width: 0 1px 1px 0 }
+.links--large a { display: block; padding: .85rem var(--pad); font: 1.375rem/1.2 var(--serif) }
+.cast-newsletter-form {
+  max-width: var(--measure);
+
+  > * + * { margin-top: 1rem }
+  & p:has(> input) { border: 1px solid var(--ink) }
+}
+.cast-newsletter-error { color: var(--stamp) }
+:is(.cast-newsletter, .field--error) { max-width: 60rem; padding: 1rem var(--pad) 2rem; border: 1px solid var(--ink) }
+:is(.cast-newsletter, .field--error) > * + * { margin-top: 1rem }
+.field--error > .label { display: inline-block; margin: .5rem 0 1rem; padding: .35em .6em .3em; border: 3px solid; color: var(--stamp); font-size: 1.75rem; line-height: 1; text-transform: uppercase; rotate: -4deg }
+.nobr { white-space: nowrap }
+
+/* While the server works on it, the list waits. */
+
+#paging-area { transition: opacity .2s .15s }
+cast-search[aria-busy] #paging-area { opacity: .55 }
+
+/* Widths */
+
+@media (max-width: 39.99rem) {
+  /* The two menus as signs: half a dark box, and a pile of sheets. Their names stay for screen readers. */
+  .menu > summary { justify-content: center; width: 2.75rem; padding: 0; font-size: 0 }
+  .menu > summary::after { display: none }
+  .menu > summary::before { content: ""; width: 1.125rem; height: 1.125rem; border: 1.5px solid var(--ink) }
+  .menu--appearance > summary::before { background: linear-gradient(90deg, var(--ink) 50%, transparent 0) }
+  .menu--theme > summary::before { width: .875rem; margin: .3rem .3rem 0 0; background: var(--paper); box-shadow: .3rem -.3rem 0 -1.5px var(--paper), .3rem -.3rem 0 0 var(--ink) }
+}
+@media (min-width: 44rem) {
+  .head--list > .field--cover { grid-area: 1 / 2 / 3 / 3 }
+  .head--list:has(> .field--cover) > .head-row { grid-column: 1 }
+  .head > .field--title:has(+ .field--date) { flex-basis: calc(100% - 17rem) }
+  .head > .field--title + .field--date { flex: 0 0 17rem }
+}
+@media (min-width: 64rem) {
+  .entry { grid-template-columns: minmax(0, 1fr) auto auto auto }
+  .entry > .head > .field--title { grid-column: 1 }
+  .entry > .head > .field--date { grid-column: 2; border-width: 1px 1px 1px 0 }
+  .entry > .head > .field--duration { border-width: 1px 1px 1px 0 }
+
+  /* Headings stand beside their text like the caption of a field. They float, so old posts with bare text work too. */
+  .post > .body { display: flow-root; margin-left: calc(var(--caption) + var(--gap)) }
+  .post > .body :is(h2, h3, h4) { float: left; clear: left; width: var(--caption); margin: 0 var(--gap) 1rem calc(-1 * (var(--caption) + var(--gap))) }
+  .post > .body h2 { font-size: clamp(1.625rem, 2.2vw, 2.25rem) }
+  .post > .body :is(h2, h3, h4) + *, .post > .body .block:has(> :is(h2, h3, h4):only-child) + .block { margin-top: 0 }
+  .post > .body :has(+ :is(h2, h3, h4), + * > :is(h2, h3, h4):first-child, + * > * > :is(h2, h3, h4):first-child) { margin-bottom: 2.75rem }
+  .post > .body :is(.block-code, .block-gallery, .block-image, .block-embed, .block-video) { margin-right: calc(-1 * var(--spare)) }
+
+  .turn, .comment { display: grid; grid-template-columns: calc(var(--caption) - var(--in, 0px)) minmax(0, var(--measure)); column-gap: var(--gap) }
+  .turn-head a { margin-left: auto }
+  .comment-head { display: block; grid-row: span 9 }
+  .comment-head > * { display: block; line-height: 1.4 }
+  .comment > :not(.comment-head) { grid-column: 2 }
+  .comment-form { position: relative; margin-left: calc(var(--caption) + var(--gap)) }
+  .sheet--plain { --indent: calc(var(--caption) + var(--gap)) }
+  .sheet--feed section.field { display: grid; grid-template-columns: var(--caption) minmax(0, 1fr); column-gap: var(--gap) }
+  .sheet--feed section > h2 { grid-row: span 9; color: var(--entry); font: 1.5rem/1.15 var(--serif); letter-spacing: 0 }
+  .sheet--feed section > :not(h2) { grid-column: 2 }
+  .sheet--feed table { max-width: var(--measure) }
+  .comment-form > h3 { position: absolute; left: calc(-1 * (var(--caption) + var(--gap))); width: var(--caption) }
+}
+@media (min-width: 72rem) {
+  .entry > .body { max-width: none; columns: 30rem; column-gap: var(--gap) }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important }
+}
+@media (forced-colors: active) {
+  .tick::after, .chapters a::after { forced-color-adjust: none; background: ButtonText }
+}
+@media print {
+  :root:root { color-scheme: light; --paper: #fff }
+  .masthead, .site-foot, .filters, .player, .chapters, .transcript-field, .comment-form, .comment-tools, .closing, .paging, .more, cast-dock, .skip-link { display: none !important }
+  main { padding: 0 }
+  body { font-size: 11pt }
+  .highlight { overflow: visible }
+  .highlight pre { width: auto; white-space: pre-wrap }
+  .turn { content-visibility: visible }
+  :is(.entry > .head, figure, .turn, .comment) { break-inside: avoid }
+}

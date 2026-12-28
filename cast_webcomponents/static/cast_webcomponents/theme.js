@@ -1,0 +1,445 @@
+/*
+ * The elements that hold a page of the theme together. Each one wraps markup that works without it:
+ *
+ *   <cast-pages>       swaps the sheet of the next page in, so the player in the dock keeps running
+ *   <cast-search>      updates the list while the reader types, and for filters and paging
+ *   <cast-comments>    sends, answers, changes and deletes comments in place
+ *   <cast-include>     fetches its content when the <details> around it opens
+ *   <cast-menu>        a <details> that closes like a menu
+ *   <cast-appearance>  light, dark or as the system has it
+ *   <cast-copy>, <cast-share>
+ *
+ * The elements for the content (player, timeline, stamp, gallery) are files of their own in
+ * elements/, because they are of use on other pages too.
+ */
+
+const root = document.documentElement;
+const $ = (selector, scope = document) => scope.querySelector(selector);
+const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
+
+// Unlike DOMParser this one also builds the shadow roots that Django has written into the page.
+const parse = (html) =>
+  Document.parseHTMLUnsafe ? Document.parseHTMLUnsafe(html) : new DOMParser().parseFromString(html, "text/html");
+
+const plainClick = (event) =>
+  !(event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);
+
+/* ---- <cast-pages> ---- */
+
+const isFile = (path) => /\.[a-z0-9]{2,5}$/i.test(path) && !/\.html?$/i.test(path);
+
+// A page opened with ?theme= is a preview of this theme: it goes on with the next page.
+const keepPreview = (url) => {
+  const preview = new URLSearchParams(location.search).get("theme");
+  if (preview && !url.searchParams.has("theme")) url.searchParams.set("theme", preview);
+  return url;
+};
+
+// Each entry of the browser's history has a number. The sheets the reader has left stay as they
+// are, with everything opened and typed, and return when the reader does.
+const KEPT_SHEETS = 10;
+const kept = new Map();
+const places = new Map();
+let entry = history.state?.cast ?? Date.now();
+
+const remember = (url, { replace = false } = {}) => {
+  if (!replace) entry += 1;
+  history[replace ? "replaceState" : "pushState"]({ cast: entry }, "", url);
+};
+
+class CastPages extends HTMLElement {
+  #request = null;
+
+  connectedCallback() {
+    if (this.hasAttribute("off")) return; // Wagtail's preview shows one page
+    history.replaceState({ ...history.state, cast: entry }, "");
+    document.addEventListener("click", (event) => this.#follow(event));
+    addEventListener("popstate", (event) => this.#travel(event.state?.cast));
+    addEventListener("scroll", () => places.set(entry, scrollY), { passive: true });
+  }
+
+  #follow(event) {
+    // Links in shadow roots, such as the title in the dock, are followed as well.
+    const link = event.composedPath().find((node) => node.localName === "a" && node.href);
+    if (!link || !plainClick(event) || link.target || link.hasAttribute("download") || link.closest("[data-reload]")) return;
+    const url = new URL(link.href);
+    if (url.origin !== location.origin || isFile(url.pathname)) return;
+    if (url.hash && url.pathname === location.pathname && url.search === location.search) return;
+    event.preventDefault();
+    this.go(url);
+  }
+
+  /** Show another page of the site. */
+  async go(address) {
+    const url = keepPreview(new URL(address, location.href));
+    const page = await this.#fetch(url);
+    if (!page) return;
+    this.#keep();
+    // Entries that the reader has gone back from are gone now.
+    for (const number of kept.keys()) if (number > entry) kept.delete(number);
+    if (page.address.pathname === url.pathname) page.address.hash = url.hash;
+    history.scrollRestoration = "manual";
+    remember(page.address);
+    this.#show(page);
+    const target = url.hash && document.getElementById(decodeURIComponent(url.hash.slice(1)));
+    if (target) {
+      target.scrollIntoView();
+      return;
+    }
+    scrollTo(0, 0);
+    // Tell keyboard and screen reader users where they are.
+    const heading = $("h1", this);
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }
+
+  // Back and forward.
+  async #travel(number) {
+    if (number === undefined) {
+      // A link to a place on this page: the browser goes there itself.
+      history.replaceState({ cast: entry }, "");
+      return;
+    }
+    if (number === entry) return;
+    this.#request?.abort();
+    if ($(".sheet", this)) this.#keep();
+    entry = number;
+    const page = kept.get(number) ?? (await this.#fetch(new URL(location.href)));
+    if (!page || entry !== number) return;
+    this.#show(page);
+    scrollTo(0, places.get(number) ?? 0);
+  }
+
+  #keep() {
+    kept.set(entry, { sheet: $(".sheet", this), title: document.title, links: $$(".site-links > *") });
+    if (kept.size > KEPT_SHEETS) kept.delete(kept.keys().next().value);
+  }
+
+  // The parts of the page at this address, or null if the browser has to open it itself.
+  async #fetch(url) {
+    this.#request?.abort();
+    const request = (this.#request = new AbortController());
+    this.ariaBusy = "true";
+    try {
+      const response = await fetch(url, { signal: request.signal });
+      const page = response.headers.get("Content-Type")?.includes("text/html") && parse(await response.text());
+      const sheet = page && $("cast-pages > .sheet", page);
+      if (sheet) return { sheet, address: new URL(response.url), title: page.title, links: $$(".site-links > *", page) };
+      // Another theme, a page of the site without a sheet, or a file.
+      location.assign(url);
+    } catch (error) {
+      // No answer at all: let the browser show what it shows then.
+      if (error.name !== "AbortError") location.assign(url);
+    } finally {
+      if (this.#request === request) this.ariaBusy = null;
+    }
+    return null;
+  }
+
+  #show({ sheet, title, links }) {
+    document.title = title;
+    if (sheet.lang) root.lang = sheet.lang;
+    $(".site-links")?.replaceChildren(...links);
+    for (const menu of $$("cast-menu details[open]")) menu.open = false;
+    // Scripts of embedded content do not run by themselves in a page that was parsed.
+    if (!sheet.isConnected && sheet.ownerDocument !== document) {
+      for (const script of $$("script", sheet)) {
+        const copy = document.createElement("script");
+        for (const { name, value } of script.attributes) copy.setAttribute(name, value);
+        copy.textContent = script.textContent;
+        script.replaceWith(copy);
+      }
+    }
+    this.replaceChildren(sheet);
+    this.dispatchEvent(new CustomEvent("cast-page", { bubbles: true }));
+  }
+}
+
+/* ---- <cast-search>: the form, the filters and the list they change ---- */
+
+class CastSearch extends HTMLElement {
+  #timer;
+  #request = null;
+
+  connectedCallback() {
+    for (const name of ["input", "submit", "click"]) this.addEventListener(name, this);
+  }
+
+  disconnectedCallback() {
+    for (const name of ["input", "submit", "click"]) this.removeEventListener(name, this);
+    clearTimeout(this.#timer);
+  }
+
+  handleEvent(event) {
+    if (event.type === "input" && event.target.type === "search") {
+      clearTimeout(this.#timer);
+      this.#timer = setTimeout(() => this.#search(), 300);
+    } else if (event.type === "submit") {
+      event.preventDefault();
+      this.#search();
+    } else if (event.type === "click" && plainClick(event)) {
+      const link = event.target.closest(".facets a:not(.reset), .paging a");
+      if (!link) return;
+      event.preventDefault();
+      const field = link.closest(".facet, .field--order")?.classList[1];
+      this.#update(new URL(link.href)).then((done) => {
+        if (!done) return;
+        // The link is gone. The keyboard goes on where the same choice is now.
+        if (field) $(`.${field} :is(summary, a)`, this)?.focus({ preventScroll: true });
+        else $("#paging-area").scrollIntoView();
+      });
+    }
+  }
+
+  // The form replaces the address while the reader types; a filter is a step of its own to go back from.
+  #search() {
+    clearTimeout(this.#timer);
+    const form = $("form", this);
+    const url = new URL(form.action);
+    // Empty fields do not belong in the address.
+    for (const [name, value] of new FormData(form)) if (value) url.searchParams.set(name, value);
+    this.#update(url, { replace: true });
+  }
+
+  async #update(address, options) {
+    const url = keepPreview(address);
+    this.#request?.abort();
+    const request = (this.#request = new AbortController());
+    this.ariaBusy = "true";
+    try {
+      // django-cast answers these two headers with the list alone, see _list_of_posts_and_paging_controls.html.
+      const headers = { "HX-Request": "true", "HX-Target": "paging-area" };
+      const response = await fetch(url, { signal: request.signal, headers });
+      const part = parse(await response.text());
+      // The reader has chosen another theme in a different tab, or the site is in trouble.
+      if (!response.ok || !$(".entries", part)) throw new Error("no list");
+      const facets = $("#facets", part);
+      if (facets) $("#facets", this).replaceWith(facets);
+      $("#paging-area", this).replaceChildren(...part.body.childNodes);
+      remember(url, options);
+      return true;
+    } catch (error) {
+      if (error.name !== "AbortError") location.assign(url);
+      return false;
+    } finally {
+      if (this.#request === request) this.ariaBusy = null;
+    }
+  }
+}
+
+/* ---- <cast-include src="…" select="…"> ---- */
+
+class CastInclude extends HTMLElement {
+  #details = null;
+
+  connectedCallback() {
+    if (this.#details) return;
+    this.#details = this.closest("details");
+    this.#details?.addEventListener("toggle", () => this.#load(), { once: true });
+  }
+
+  async #load() {
+    try {
+      // With this header django-cast answers with the theme's own list of themes instead of a page.
+      const response = await fetch(this.getAttribute("src"), { headers: { "HX-Request": "true" } });
+      const part = $(this.getAttribute("select"), parse(await response.text()));
+      // Without it the link to the page with the content stays.
+      if (part) this.replaceChildren(part);
+    } catch { /* the link stays */ }
+  }
+}
+
+/* ---- <cast-menu> ---- */
+
+class CastMenu extends HTMLElement {
+  #details = null;
+  #outside = (event) => {
+    if (!this.contains(event.target)) this.#details.open = false;
+  };
+
+  connectedCallback() {
+    this.#details = $("details", this);
+    document.addEventListener("click", this.#outside);
+    this.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !this.#details.open) return;
+      this.#details.open = false;
+      $("summary", this).focus();
+    });
+  }
+
+  disconnectedCallback() {
+    document.removeEventListener("click", this.#outside);
+  }
+}
+
+/* ---- <cast-appearance> ---- */
+
+class CastAppearance extends HTMLElement {
+  connectedCallback() {
+    this.addEventListener("change", ({ target }) => {
+      try {
+        if (target.value === "auto") localStorage.removeItem("cast-theme");
+        else localStorage.setItem("cast-theme", target.value);
+      } catch { /* private mode: it holds for this page */ }
+      this.#apply(target.value);
+    });
+    addEventListener("storage", (event) => event.key === "cast-theme" && this.#apply(event.newValue));
+    this.#apply(root.dataset.theme); // head.js has read it
+  }
+
+  #apply(value) {
+    const known = value === "dark" || value === "light";
+    if (known) root.dataset.theme = value;
+    else delete root.dataset.theme;
+    for (const input of $$("input", this)) input.checked = input.value === (known ? value : "auto");
+  }
+}
+
+/* ---- <cast-comments> ---- */
+
+class CastComments extends HTMLElement {
+  connectedCallback() {
+    this.addEventListener("click", this);
+    this.addEventListener("submit", this);
+  }
+
+  disconnectedCallback() {
+    this.removeEventListener("click", this);
+    this.removeEventListener("submit", this);
+  }
+
+  get #form() { return $("#comment-form", this); }
+
+  handleEvent(event) {
+    const { target } = event;
+    if (event.type === "submit") {
+      event.preventDefault();
+      if (target === this.#form) this.#send(target);
+      else this.#change(target.action, new FormData(target), target);
+      return;
+    }
+    const button = target.closest("button");
+    if (!button) return;
+    const { reply, name, edit, delete: remove, confirm: question, action } = button.dataset;
+    if (reply) {
+      this.#answer(reply, name);
+      this.#form.scrollIntoView({ block: "center" });
+      (this.#form.elements.name?.value === "" ? this.#form.elements.name : this.#form.elements.comment).focus({ preventScroll: true });
+    } else if (button.matches("[data-reply-cancel]")) {
+      this.#answer("", "");
+      this.#form.elements.comment.focus();
+    } else if (edit) {
+      const form = $(`#edit-${CSS.escape(edit)}`, this);
+      form.hidden = !form.hidden;
+    } else if (remove && confirm(question)) {
+      const fields = new FormData();
+      fields.set("comment_id", remove);
+      this.#change(action, fields, button);
+    }
+  }
+
+  #answer(id, name) {
+    this.#form.elements.parent.value = id;
+    const note = $("[data-reply-note]", this);
+    note.hidden = !id;
+    $("[data-reply-name]", note).textContent = name;
+  }
+
+  // The answer is the page with the new comment, or one that says what is wrong.
+  async #send(form) {
+    const errors = $("[data-form-errors]", form);
+    const button = $("button[type=submit]", form);
+    button.disabled = true;
+    errors.hidden = true;
+    try {
+      const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
+      const page = parse(await response.text());
+      const updated = $("cast-comments", page);
+      if (response.ok && updated) {
+        this.replaceWith(updated);
+        return;
+      }
+      const found = $$(".errorlist li", page).map((item) => item.textContent.trim());
+      errors.textContent = found.join(" ") || (response.status === 429 ? errors.dataset.labelLimit : errors.dataset.labelFailed);
+    } catch {
+      errors.textContent = errors.dataset.labelFailed;
+    }
+    errors.hidden = false;
+    button.disabled = false;
+  }
+
+  // django-cast answers these with JSON; the list then comes from the server again.
+  async #change(url, body, element) {
+    const comment = element.closest(".comment");
+    let updated = null;
+    try {
+      const token = $("[name=csrfmiddlewaretoken]", comment).value;
+      const headers = { "X-CSRFToken": token, "X-Requested-With": "XMLHttpRequest" };
+      const response = await fetch(url, { method: "POST", body, headers });
+      if (response.ok && (await response.json()).success) {
+        updated = $("cast-comments", parse(await (await fetch(location.href)).text()));
+      }
+    } catch { /* reported below */ }
+    if (!updated) {
+      $("[data-change-error]", comment).hidden = false;
+      return;
+    }
+    // The new form is empty; what the reader had begun to write stays.
+    const typed = this.#form;
+    const name = typed && $("[data-reply-name]", typed).textContent;
+    this.replaceWith(updated);
+    const form = updated.#form;
+    if (!typed || !form) return;
+    for (const field of $$("input:not([type=hidden]), textarea", typed)) form.elements[field.name].value = field.value;
+    const parent = typed.elements.parent?.value;
+    if (parent && document.getElementById(`c${parent}`)) updated.#answer(parent, name);
+  }
+}
+
+/* ---- <cast-copy value="…" copied="…" failed="…"> and <cast-share url="…" heading="…"> ---- */
+
+class CastCopy extends HTMLElement {
+  #ready = false;
+
+  connectedCallback() {
+    if (this.#ready) return;
+    this.#ready = true;
+    const label = $("[data-label]", this) || $("button", this);
+    const before = label.textContent;
+    $("button", this).addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(this.getAttribute("value"));
+        label.textContent = this.getAttribute("copied");
+      } catch {
+        label.textContent = this.getAttribute("failed");
+      }
+      setTimeout(() => (label.textContent = before), 2000);
+    });
+  }
+}
+
+class CastShare extends HTMLElement {
+  #ready = false;
+
+  connectedCallback() {
+    if (this.#ready) return;
+    this.#ready = true;
+    this.hidden = !navigator.share;
+    const [title, url] = [this.getAttribute("heading"), this.getAttribute("url")];
+    $("button", this).addEventListener("click", () => navigator.share({ title, url }).catch(() => {}));
+  }
+}
+
+const elements = {
+  "cast-pages": CastPages,
+  "cast-search": CastSearch,
+  "cast-include": CastInclude,
+  "cast-menu": CastMenu,
+  "cast-appearance": CastAppearance,
+  "cast-comments": CastComments,
+  "cast-copy": CastCopy,
+  "cast-share": CastShare,
+};
+for (const [name, element] of Object.entries(elements)) customElements.define(name, element);

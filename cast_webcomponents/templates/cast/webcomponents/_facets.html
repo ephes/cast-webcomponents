@@ -1,0 +1,27 @@
+{% load i18n cast_webcomponents %}
+{% cast_webcomponents_facets filterset as facets %}
+{% cast_webcomponents_ordering as ordering %}
+{# Every choice is a link, so filtering works without a script. #}
+<div id="facets" class="facets">
+  {% for facet in facets %}{% if facet.active %}<input type="hidden" name="{{ facet.name }}" value="{{ facet.active.value }}">{% endif %}{% endfor %}
+  {% if ordering.oldest_first %}<input type="hidden" name="o" value="visible_date">{% endif %}
+  {% for facet in facets %}
+    <details class="field facet facet--{{ facet.name }}" name="facet">
+      <summary><span class="label">{{ facet.label }}</span> <span class="value">{{ facet.active.label|default:_("All") }}</span></summary>
+      <ul class="ticks">
+        {% for option in facet.options %}
+          <li><a class="tick" href="{{ option.url }}"{% if option.selected %} aria-current="true"{% endif %}>{{ option.label }}{% if option.count is not None %} <small>{{ option.count }}</small>{% endif %}</a></li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endfor %}
+  <div class="field field--order">
+    <span class="label">{% translate "Order" %}</span>
+    <ul class="ticks">
+      <li><a class="tick" href="{{ ordering.newest_url }}"{% if not ordering.oldest_first %} aria-current="true"{% endif %}>{% translate "Newest first" %}</a></li>
+      <li><a class="tick" href="{{ ordering.oldest_url }}"{% if ordering.oldest_first %} aria-current="true"{% endif %}>{% translate "Oldest first" %}</a></li>
+    </ul>
+  </div>
+  {% cast_webcomponents_has_filters as has_filters %}
+  {% if has_filters %}<div class="field field--reset"><a class="reset" href="{{ request.path }}">{% translate "Clear search and filters" %}</a></div>{% endif %}
+</div>

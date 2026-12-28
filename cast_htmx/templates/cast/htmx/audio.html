@@ -1,6 +1,0 @@
-{% load cast_htmx %}
-{# The audio of an episode is the player at its top, see post_body.html. Feeds have the file as an enclosure. #}
-{% if not render_for_feed and value.pk != entry.audio.pk %}
-  {% cast_htmx_player value page as player %}
-  {% include "./_player.html" %}
-{% endif %}

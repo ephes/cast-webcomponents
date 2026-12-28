@@ -12,7 +12,7 @@ def podcast(db):
     site = Site.objects.get(is_default_site=True)
     user = devdata.create_user(name="mara")
     podcast = devdata.create_podcast(owner=user, site=site)
-    podcast.template_base_dir = "htmx"
+    podcast.template_base_dir = "webcomponents"
     podcast.description = "<p>About the <b>show</b></p>"
     podcast.save()
     audio = Audio(user=user, title="Test audio", mp3=devdata.create_mp3_file())

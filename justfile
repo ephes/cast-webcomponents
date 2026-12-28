@@ -1,4 +1,4 @@
-# Development of cast-htmx. There is no build step: the files in cast_htmx/static are the source.
+# Development of cast-webcomponents. There is no build step: the files in cast_webcomponents/static are the source.
 
 default:
     @just --list

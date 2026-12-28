@@ -1,0 +1,115 @@
+/*
+ * The shadow roots of <cast-player> and <cast-dock>. Pages of the theme load this file in their head
+ * too, so that it is at hand when the first player is drawn. Every rule begins with :host, which matches
+ * nothing in a page.
+ */
+
+:host {
+  /* Nothing of the page gets in, except its colour scheme and the variables below. */
+  all: initial;
+  color-scheme: inherit;
+  --_paper: var(--cast-paper, light-dark(#f9dbdf, #1f1236));
+  --_ink: var(--cast-ink, light-dark(#14584a, #cfb2ff));
+  --_entry: var(--cast-entry, light-dark(#1b1d36, #f1e9ff));
+  --_blank: var(--cast-blank, light-dark(#fff, #0f071d));
+  --_stamp: var(--cast-stamp, light-dark(#b5261e, #ff9f8e));
+  --_rule: color-mix(in oklab, var(--_ink) 42%, var(--_paper));
+  --_label: var(--cast-label-font, "Vordruck Label", "Arial Narrow", Arial, sans-serif);
+  --_serif: var(--cast-entry-font, "Vordruck Entry", Georgia, serif);
+  --_pad: clamp(.75rem, 1.4vw, 1.25rem);
+  display: block;
+  container-type: inline-size;
+  background: var(--_paper);
+  color: var(--_entry);
+  font: 1.0625rem/1.3 var(--_label);
+}
+/* A field that was torn out of its form. */
+:host(cast-player) { outline: 2px dashed var(--_ink); outline-offset: -1px }
+:host([hidden]) { display: none }
+
+:host *, :host ::before, :host ::after { box-sizing: border-box }
+:host [hidden] { display: none !important }
+/* Not on :host, where the page's own colour would win. */
+:host .title, :host .controls { color: var(--_entry) }
+:host a { color: inherit; text-decoration: underline 1px var(--_ink); text-underline-offset: .18em }
+:host a:hover { background: var(--_blank); text-decoration-thickness: 2px }
+:host :focus-visible { outline: 3px solid var(--_entry); outline-offset: -4px }
+
+:host button { margin: 0; border: 0; border-radius: 0; font: 1.1875rem/1.2 var(--_label); cursor: pointer }
+:host .label { display: block; color: var(--_ink); font: .875rem/1.25 var(--_label); letter-spacing: .01em }
+
+:host .title { padding: .5rem var(--_pad); border-bottom: 1px solid var(--_ink) }
+:host .title a { font: 1.375rem/1.2 var(--_serif) }
+:host([bare]) .title { display: none }
+
+:host .controls { display: flex; flex-wrap: wrap; margin-right: -1px; overflow: hidden }
+:host .controls > * { border: solid var(--_ink); border-width: 0 1px 0 0 }
+:host .play { display: grid; flex: none; place-items: center; width: 4.5rem; min-height: 4.25rem; padding: 0; background: var(--_ink) }
+:host .play:hover { background: var(--_entry) }
+:host .play:focus-visible { outline-color: var(--_paper); outline-offset: -6px }
+:host .play::before { content: ""; width: 1.25rem; height: 1.5rem; background: var(--_paper); clip-path: polygon(0 0, 100% 50%, 0 100%, 0 0) }
+:host([state="playing"]) .play::before { clip-path: polygon(0 0, 35% 0, 35% 100%, 65% 100%, 65% 0, 100% 0, 100% 100%, 0 100%) }
+/* Loading: one, two, three marks. They stand still for readers who prefer that. */
+:host([state="loading"]) .play::before { width: 1.875rem; height: .4375rem; background: linear-gradient(90deg, var(--_paper) 70%, transparent 0) 0 / 33.34%; clip-path: none; animation: wait 1.2s steps(3, jump-none) infinite }
+@keyframes wait { from { clip-path: inset(0 66.6% 0 0) } to { clip-path: inset(0) } }
+:host([state="error"]) .play::before { background: var(--_blank) }
+
+:host .track { position: relative; display: flex; flex: 99 1 calc(100% - 4.5rem); flex-wrap: wrap; justify-content: space-between; padding: .5rem var(--_pad) 0; font: .9375rem/1.25 var(--_label) }
+:host input { flex: 1 1 100%; order: 1; min-width: 0; height: 2.5rem; margin: 0; padding: 0; appearance: none; background: none; border: 0; cursor: pointer }
+:host input::-webkit-slider-runnable-track { height: 1.25rem; background: linear-gradient(var(--_ink) 0 0) 0 / var(--played, 0%) 100% no-repeat, repeating-linear-gradient(90deg, var(--_rule) 0 1px, transparent 0 5%) 0 100% / 100% 35% no-repeat, var(--_blank); border: 1px solid var(--_ink) }
+:host input::-moz-range-track { height: 1.25rem; background: linear-gradient(var(--_ink) 0 0) 0 / var(--played, 0%) 100% no-repeat, var(--_blank); border: 1px solid var(--_ink) }
+:host input::-webkit-slider-thumb { appearance: none; width: 5px; height: 1.75rem; margin-top: -.3rem; background: var(--_entry) }
+:host input::-moz-range-thumb { width: 5px; height: 1.75rem; background: var(--_entry); border: 0; border-radius: 0 }
+
+:host .skip, :host .close { min-width: 3.75rem; min-height: 3.25rem; padding: 0 .5rem; background: none; color: var(--_ink) }
+:host .skip:hover, :host .close:hover, :host .rate:hover { background: var(--_blank) }
+:host .skip, :host .rate { border-top-width: 1px }
+:host .skip { flex: 1 1 auto }
+:host .rate { position: relative; display: flex; flex: 1 1 auto }
+:host .rate .label { position: absolute; top: .5rem; left: .75rem }
+:host select { width: 100%; min-width: 5.5rem; margin: 0; padding: 1.4rem 1.6rem .2rem .75rem; appearance: none; background: none; border: 0; color: inherit; font: 1.1875rem/1.2 var(--_label); cursor: pointer }
+:host option { background: var(--_blank) }
+:host .rate::after { content: ""; position: absolute; right: .75rem; bottom: 1.1rem; width: .5rem; height: .5rem; border: solid var(--_ink); border-width: 0 1.5px 1.5px 0; rotate: 45deg; pointer-events: none }
+:host .error { margin: 0; padding: .75rem var(--_pad); border-top: 1px solid var(--_ink); color: var(--_stamp) }
+
+@container (min-width: 36rem) {
+  :host .track { flex-basis: 14rem }
+  :host .skip, :host .rate { flex-grow: 0; border-top-width: 0 }
+}
+
+:host([compact]) { container-type: normal; height: 100% }
+:host([compact]) .controls { height: 100%; margin: 0 }
+:host([compact]) .play { width: 100%; min-width: 4.5rem; border: 0 }
+
+/* The files. Shown where nothing can run. */
+:host slot { display: none }
+@media (scripting: none) {
+  :host .controls { display: none }
+  :host slot { display: block }
+  :host ::slotted(audio) { display: block; width: 100% }
+}
+
+/* The bar at the bottom: a coupon torn off the sheet of the episode. */
+:host(cast-dock) { position: fixed; z-index: 8; inset: auto 0 0; border-top: 2px dashed var(--_ink) }
+:host(cast-dock:not([hidden])) { display: flex }
+:host(cast-dock) .controls { display: contents }
+:host(cast-dock) .play { order: -1 }
+:host(cast-dock) .title { flex: 0 1 24rem; min-width: 0; padding: .5rem var(--_pad); border: 0; line-height: 1.3 }
+:host(cast-dock) .title a { display: block; overflow: hidden; font-size: 1.1875rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap }
+:host(cast-dock) .title a:focus-visible { outline-offset: 1px }
+:host(cast-dock) .track { flex: 1 1 12rem }
+:host(cast-dock) :is(.skip, .rate, .close) { flex: none; border: solid var(--_ink); border-width: 0 0 0 1px }
+:host(cast-dock) .error { position: absolute; inset: auto 0 100%; background: var(--_paper) }
+
+@media (max-width: 39.99rem) {
+  :host(cast-dock:not([hidden])) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto }
+  :host(cast-dock) :is(.skip, .rate, .title .label) { display: none }
+  :host(cast-dock) :is(.play, .close) { grid-row: 1 / 3 }
+  :host(cast-dock) .close { grid-column: 3 }
+  :host(cast-dock) .title { grid-area: 1 / 2; padding-block: .35rem 0 }
+  :host(cast-dock) .track { grid-area: 2 / 2; flex-wrap: nowrap; align-items: center; gap: .6rem; padding-top: 0 }
+  :host(cast-dock) input { order: 0; flex: 1; height: 2rem }
+}
+@media (prefers-reduced-motion: reduce) { :host .play::before { animation: none !important } }
+@media (forced-colors: active) { :host .play::before { forced-color-adjust: none; background: ButtonText !important } }
+@media print { :host { display: none !important } }

@@ -17,16 +17,18 @@ from django.utils.safestring import mark_safe
 from django_comments import get_model as get_comment_model
 from wagtail.models import PageViewRestriction
 
+from cast_webcomponents.elements import shadow_root
+
 FRAGMENT = {"HTTP_HX_REQUEST": "true", "HTTP_HX_TARGET": "paging-area"}
 
 
 def page_of(response, status=200) -> str:
     assert response.status_code == status
     html = response.content.decode()
-    # theme.js recognises a page of this theme by its sheet, and htmx swaps exactly one.
+    # <cast-pages> recognises a page of this theme by its sheet, and swaps exactly one.
     assert len(re.findall(r'<div class="sheet sheet--\w+"', html)) == 1
     assert html.count("<h1") == 1
-    assert html.count('id="content"') == html.count('id="masthead"') == html.count('id="dock"') == 1
+    assert html.count('id="content"') == html.count('id="masthead"') == html.count("<cast-dock") == 1
     return html
 
 
@@ -37,17 +39,19 @@ def element(html: str, pattern: str) -> str:
 
 
 def test_theme_is_discovered():
-    assert "htmx" in dict(get_template_base_dir_choices())
+    assert "webcomponents" in dict(get_template_base_dir_choices())
 
 
 @pytest.mark.parametrize("name", get_required_template_names())
 def test_required_templates_exist(name):
-    assert get_template(f"cast/htmx/{name}").origin.name.endswith(f"cast_htmx/templates/cast/htmx/{name}")
+    assert get_template(f"cast/webcomponents/{name}").origin.name.endswith(
+        f"cast_webcomponents/templates/cast/webcomponents/{name}"
+    )
 
 
 @pytest.mark.parametrize("code", ["400", "403", "403_csrf", "404", "500"])
 def test_error_pages_render_without_a_context(code):
-    html = render_to_string(f"cast/htmx/{code}.html")
+    html = render_to_string(f"cast/webcomponents/{code}.html")
     assert '<div class="sheet sheet--error"' in html
     assert re.findall(r'<meta name="robots"[^>]*>', html) == ['<meta name="robots" content="noindex, nofollow">']
 
@@ -60,14 +64,12 @@ def test_list_page(client, podcast):
     html = page_of(client.get(blog.url))
     assert "sheet--list" in html
     assert f'<h2><a href="{episode.url}">' in html
-    row = element(html, r'<div class="player player--row".*?</div>')
-    assert f'data-audio="{audio.pk}"' in row
-    sources = json.loads(unescape(re.search(r'data-sources="([^"]*)"', row)[1]))
-    assert sources[0]["type"] == "audio/mpeg"
-    # Without a script the browser's own player takes over.
-    assert "<audio controls" in element(row, r"<noscript>.*?</noscript>")
+    player = element(html, r"<cast-player .*?</cast-player>")
+    assert f'key="{audio.pk}"' in player and " compact>" in player
+    # The files are the content of the element. Without a script the browser's own player takes over.
+    assert re.search(r'</template>\s*<audio controls preload="none"><source src="[^"]+" type="audio/mpeg">', player)
     # The audio block in the body does not repeat the episode's player.
-    assert html.count(f'data-audio="{audio.pk}"') == 1
+    assert html.count("<cast-player ") == 1
     assert '<meta name="description" content="About the show">' in html
     # A page without a CSRF token can be cached.
     assert "csrfmiddlewaretoken" not in html
@@ -77,11 +79,9 @@ def test_only_requests_for_the_list_get_the_fragment(client, podcast):
     blog, _episode, _audio = podcast
     fragment = client.get(blog.url, **FRAGMENT).content.decode()
     assert "<html" not in fragment and 'class="entries"' in fragment
-    assert 'id="facets"' in fragment and 'data-hx-swap-oob="true"' in fragment
+    assert 'id="facets"' in fragment
     # Paging changes no filter.
     assert 'id="facets"' not in client.get(blog.url, {"page": 1}, **FRAGMENT).content.decode()
-    # Moving between pages asks for the whole page and cuts the sheet out of it.
-    page_of(client.get(blog.url, HTTP_HX_REQUEST="true", HTTP_HX_BOOSTED="true", HTTP_HX_TARGET="content"))
 
 
 def test_search_and_filters_work_as_links_and_as_a_form(client, podcast):
@@ -117,7 +117,9 @@ def test_filter_stays_when_the_search_finds_nothing_under_it(client, podcast):
 
 def test_search_keeps_the_preview_of_the_theme(client, podcast):
     blog, _episode, _audio = podcast
-    assert '<input type="hidden" name="theme" value="htmx">' in page_of(client.get(blog.url, {"theme": "htmx"}))
+    assert '<input type="hidden" name="theme" value="webcomponents">' in page_of(
+        client.get(blog.url, {"theme": "webcomponents"})
+    )
 
 
 @pytest.mark.parametrize(
@@ -130,14 +132,14 @@ def test_search_keeps_the_preview_of_the_theme(client, podcast):
 )
 def test_headings_of_a_body_do_not_skip_a_level(body, detail, levels):
     block = SimpleNamespace(render_as_block=lambda context: mark_safe(body))
-    template = Template("{% load cast_htmx %}{% cast_htmx_block block %}")
+    template = Template("{% load cast_webcomponents %}{% cast_webcomponents_block block %}")
     html = template.render(Context({"block": block, "render_detail": detail}))
     assert "".join(re.findall(r"<h(\d)", html)) == levels
     assert re.findall(r"<h(\d)", html) == re.findall(r"</h(\d)", html)
 
 
 def test_fonts_of_a_block_come_with_it_and_listings_take_the_focus():
-    template = Template("{% load cast_htmx %}{% cast_htmx_block block %}")
+    template = Template("{% load cast_webcomponents %}{% cast_webcomponents_block block %}")
 
     def render(body):
         block = SimpleNamespace(render_as_block=lambda context: mark_safe(body))
@@ -195,9 +197,10 @@ def test_episode_page(client, podcast):
     html = page_of(client.get(episode.url))
     assert "sheet--episode" in html
     assert html.count('<section class="player"') == 1
-    assert f'data-audio="{audio.pk}"' in html
+    player = element(html, r"<cast-player .*?</cast-player>")
+    assert f'key="{audio.pk}"' in player and " bare from-address>" in player
     chapters = element(html, r'<details class="field chapters".*?</details>')
-    assert '<a href="?t=10" data-seek-to="10">' in chapters
+    assert '<a href="?t=10" data-at="10">' in chapters
     transcript = element(html, r'<details class="field transcript-field">.*?</details>')
     assert f'<a href="http://testserver{episode.get_transcript_url()}">' in transcript
     assert re.findall(r"<span>(\w+) <small>Host</small></span>", html) == ["Mara", "Tobias"]
@@ -210,14 +213,51 @@ def test_chapters_start_at_machine_readable_times_in_german(client, podcast):
     ChapterMark.objects.create(audio=audio, start="00:20:34.5", title="Third chapter")
     with translation.override("de"):
         html = page_of(client.get(episode.url))
-    assert '<a href="?t=1234" data-seek-to="1234.5"><time>20:34</time>' in html
+    assert '<a href="?t=1234" data-at="1234.5"><time>20:34</time>' in html
 
 
 def test_player_links_to_the_episode_and_saves_files(client, podcast):
     _blog, episode, _audio = podcast
     html = page_of(client.get(episode.url))
-    assert re.search(r'data-url="[^"]*' + re.escape(episode.url.split("//")[-1].split("/", 1)[-1]), html)
-    assert 'download data-hx-boost="false">MP3</a>' in html
+    assert re.search(r'<cast-player [^>]*href="[^"]*' + re.escape(episode.url.split("//")[-1].split("/", 1)[-1]), html)
+    assert " download>MP3</a>" in html
+
+
+def test_player_can_be_torn_out(client, podcast):
+    _blog, episode, _audio = podcast
+    html = page_of(client.get(episode.url))
+    code = unescape(element(html, r"<code>.*?</code>")[6:-7])
+    # Every address in it has to work from another site, and to outlive the next deployment.
+    assert code.startswith(
+        '<script type="module" src="http://testserver/static/cast_webcomponents/elements/player.js"></script>\n'
+    )
+    assert re.search(r'href="http://testserver/[^"]+"', code)
+    assert re.search(r'<audio controls preload="none" src="http://testserver/media/[^"]+\.mp3"></audio>', code)
+    assert f'<cast-copy class="needs-js" value="{element(html, r"<code>.*?</code>")[6:-7]}"' in html
+
+
+@pytest.mark.parametrize(("language", "play"), [("en", "Play"), ("de", "Abspielen"), ("fr", "Play")])
+def test_player_is_drawn_before_any_script(client, podcast, language, play):
+    _blog, episode, _audio = podcast
+    with translation.override(language):
+        html = page_of(client.get(episode.url))
+    root = element(html, r'<cast-player [^>]*>\s*<template shadowrootmode="open">.*?</template>')
+    assert f'data-act="toggle" aria-label="{play}"' in root
+    assert "elements/player.css" in root
+    assert "%" not in re.sub(r'(href|max)="[^"]*"', "", root.split("shadowrootmode")[1])
+
+
+def test_shadow_root_escapes_its_values():
+    root = shadow_root("player", "COMPACT", heading='"><script>')
+    assert "<script" not in root and "Play &quot;&gt;&lt;script&gt;" in root
+
+
+def test_date_is_stamped_and_stays_readable(client, podcast):
+    blog, episode, _audio = podcast
+    html = page_of(client.get(episode.url))
+    stamp = element(html, r"<cast-stamp .*?</cast-stamp>")
+    assert f'office="{blog.title}"' in stamp
+    assert re.search(r'</template><time datetime="[^"]+">\d+ \w+ \d{4}</time>', stamp)
 
 
 def test_first_picture_comes_first_and_the_others_wait(client, written_post):
@@ -229,27 +269,22 @@ def test_first_picture_comes_first_and_the_others_wait(client, written_post):
     assert html.count('fetchpriority="high"') == 1
 
 
-def test_gallery_opens_in_the_lightbox_and_works_without_a_script(client, written_post):
+def test_gallery_links_to_the_pictures(client, written_post):
     html = page_of(client.get(written_post.url))
-    link = element(html, r"<a\s[^>]*data-gallery=[^>]*>")
+    gallery = element(html, r"<cast-gallery>.*?</cast-gallery>")
+    link = element(gallery, r"<a\s[^>]*>")
     assert re.search(r'href="/media/[^"]+\.(jpg|jpeg|png)"', link)
-    modal = client.get(unescape(re.search(r'data-hx-get="([^"]+)"', link)[1]), HTTP_HX_REQUEST="true")
-    assert modal.status_code == 200
-    html = modal.content.decode()
-    assert "<html" not in html
-    assert 'data-gallery-index="0"' in html
-    assert re.search(r'data-step="previous"\s+disabled', html)
-    assert "data-close" in html
+    assert re.search(r'data-srcset="/media/[^"]+"', link) and re.search(r'data-width="\d+"', link)
 
 
 def test_transcript_page_merges_segments_into_turns(client, podcast):
     _blog, episode, audio = podcast
-    html = page_of(client.get(episode.get_transcript_url(), {"theme": "htmx"}))
+    html = page_of(client.get(episode.get_transcript_url(), {"theme": "webcomponents"}))
     turns = element(html, r'<ol class="turns".*?</ol>')
-    assert f'data-for-audio="{audio.pk}"' in turns
+    assert f'<cast-timeline class="turns-box" for="{audio.pk}">' in html
     assert turns.count('<li class="turn') == 2
     assert "<p>Hello. Welcome.</p>" in turns
-    assert re.search(r'\?t=5" data-seek-to="5">0:05</a>', turns)
+    assert re.search(r'\?t=5">0:05</a>', turns)
 
 
 def test_feed_has_the_content_without_the_theme(client, podcast):
@@ -257,7 +292,7 @@ def test_feed_has_the_content_without_the_theme(client, podcast):
     url = reverse("cast:podcast_feed_rss", kwargs={"slug": blog.slug, "audio_format": "mp3"})
     feed = client.get(url).content.decode()
     assert "<enclosure" in feed
-    for part in ("data-audio", "stamp", "data-hx-", "<noscript"):
+    for part in ("cast-player", "cast-stamp", "<template"):
         assert part not in feed
 
 
@@ -268,7 +303,7 @@ def test_preview_shows_the_draft_and_stays_on_it(podcast):
     response.render()
     html = page_of(response)
     assert "<h1>Unsaved title</h1>" in html
-    assert 'data-hx-boost="false"' in element(html, r"<body[^>]*>")
+    assert '<cast-pages id="content" off>' in html
 
 
 @pytest.mark.parametrize("with_audio", [True, False])
@@ -288,14 +323,14 @@ def test_preview_of_a_never_saved_episode(podcast, with_audio):
     response.render()
     html = page_of(response)
     assert "<h1>Brand new</h1>" in html
-    assert (f'data-audio="{audio.pk}"' in html) is with_audio
+    assert ("<cast-player " in html) is with_audio
 
 
 # Comments
 
 
 def comment_data(html: str, **changes) -> dict[str, str]:
-    form = element(html, r'<form\s+id="comment-form".*?</form>')
+    form = element(html, r'<form id="comment-form".*?</form>')
     data = dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', form))
     return {**data, "name": "Priya", "comment": "Good episode.", **changes}
 
@@ -346,7 +381,7 @@ def test_subscribe_page(client, podcast, settings):
         "github": "javascript:alert(1)",
     }
     blog, _episode, _audio = podcast
-    html = page_of(client.get(reverse("cast:feed_detail", kwargs={"slug": blog.slug}), {"theme": "htmx"}))
+    html = page_of(client.get(reverse("cast:feed_detail", kwargs={"slug": blog.slug}), {"theme": "webcomponents"}))
     assert "https://overcast.fm/itunes1234" in html
     assert 'href="https://social.example/@show" rel="me noopener"' in html
     assert "javascript:" not in html
@@ -360,12 +395,12 @@ def test_newsletter(client, podcast):
     newsletter = NewsletterSettings.for_site(blog.get_site())
     newsletter.enabled = True
     newsletter.save()
-    html = page_of(client.get(reverse("cast:feed_detail", kwargs={"slug": blog.slug}), {"theme": "htmx"}))
+    html = page_of(client.get(reverse("cast:feed_detail", kwargs={"slug": blog.slug}), {"theme": "webcomponents"}))
     assert "cast-newsletter-form" in element(html, r'<section class="field field--newsletter".*?</section>')
 
     response = client.get(reverse("cast:newsletter-subscribe", kwargs={"slug": blog.slug}))
     html = page_of(response)
-    assert "cast/htmx/newsletter/base.html" in [used.name for used in response.templates]
+    assert "cast/webcomponents/newsletter/base.html" in [used.name for used in response.templates]
     assert re.findall(r'<meta name="robots"[^>]*>', html) == ['<meta name="robots" content="noindex">']
 
 
@@ -376,14 +411,17 @@ def test_theme_menu(client, podcast):
     blog, _episode, _audio = podcast
     url = reverse("cast:select-theme")
     # The podcast uses this theme, the site another one: without ?theme= the menu would be that one's.
-    assert f'data-hx-get="{url}?theme=htmx"' in client.get(blog.url).content.decode()
+    assert (
+        f'<cast-include class="menu-panel" src="{url}?theme=webcomponents" select=".theme-form">'
+        in client.get(blog.url).content.decode()
+    )
     current = f"http://testserver{blog.url}?search=a&theme=plain"
-    html = client.get(url, HTTP_HX_REQUEST="true", HTTP_HX_CURRENT_URL=current, query_params={"theme": "htmx"})
-    html = html.content.decode()
-    assert "<html" not in html
+    response = client.get(url, {"theme": "webcomponents"}, HTTP_HX_REQUEST="true", HTTP_REFERER=current)
+    html = response.content.decode()
+    assert html.count('class="theme-form"') == 1 and "<html" not in html
     # ?theme= would win over the choice that is about to be saved.
     assert f'name="next" value="{blog.url}?search=a"' in html
-    assert re.search(r'value="htmx" aria-current="true"', html)
+    assert re.search(r'value="webcomponents" aria-current="true"', html)
     response = client.post(url, {"template_base_dir": "plain", "next": blog.url})
     assert response.status_code == 302 and response["Location"] == blog.url
     assert 'class="sheet' not in client.get(blog.url).content.decode()
@@ -393,19 +431,19 @@ def test_theme_menu_ignores_the_address_of_another_host(client, db):
     html = client.get(
         reverse("cast:select-theme"),
         HTTP_HX_REQUEST="true",
-        HTTP_HX_CURRENT_URL="https://evil.example/page/",
-        query_params={"theme": "htmx"},
+        HTTP_REFERER="https://evil.example/page/",
+        query_params={"theme": "webcomponents"},
     ).content.decode()
     assert f'name="next" value="{reverse("cast:select-theme")}"' in html
 
 
 def test_theme_page_for_readers_without_a_script(client, db):
-    page_of(client.get(reverse("cast:select-theme"), {"theme": "htmx"}))
+    page_of(client.get(reverse("cast:select-theme"), {"theme": "webcomponents"}))
 
 
 def test_site_page_without_a_blog(rf, db):
     template = engines["django"].from_string(
-        '{% extends "cast/htmx/base.html" %}{% block title %}Imprint{% endblock %}'
+        '{% extends "cast/webcomponents/base.html" %}{% block title %}Imprint{% endblock %}'
         "{% block content %}<h1>Imprint</h1>{% endblock %}"
         '{% block footer_links %}<a href="/imprint/">Imprint</a>{% endblock %}'
     )

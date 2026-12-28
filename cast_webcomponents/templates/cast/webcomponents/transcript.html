@@ -1,0 +1,41 @@
+{% extends "./base.html" %}
+{% load i18n l10n cast_webcomponents %}
+
+{% block sheet %}transcript{% endblock sheet %}
+{% block title %}{% if episode %}{% blocktranslate with title=episode.title %}Transcript: {{ title }}{% endblocktranslate %}{% else %}{% translate "Transcript" %}{% endif %}{% endblock title %}
+
+{% block content %}
+  <article class="transcript">
+    <header class="head">
+      <div class="field field--title">
+        <span class="label">{% translate "Transcript" %}</span>
+        <h1>{% if episode %}{{ episode.title }}{% else %}{% translate "Transcript" %}{% endif %}</h1>
+      </div>
+      {% if episode %}
+        <div class="field field--date">
+          <span class="label">{% translate "Published" %}</span>
+          {% include "./_stamp.html" with date=episode.visible_date office="" %}
+        </div>
+        <div class="field field--back"><a href="{{ episode_url|default:episode.url }}">{% translate "Back to episode" %}</a></div>
+      {% endif %}
+    </header>
+    {% cast_webcomponents_turns transcript as turns %}
+    {% if turns %}
+      {% localize off %}
+      <cast-timeline class="turns-box" for="{{ episode.podcast_audio_id|default:'' }}"><ol class="turns">
+        {% for turn in turns %}
+          <li class="turn{% if turn.same_speaker %} turn--same{% endif %}">
+            <p class="turn-head">
+              {% if turn.speaker %}<b{% if turn.same_speaker %} class="visually-hidden"{% endif %}>{{ turn.speaker }}</b>{% endif %}
+              {% if turn.clock %}<a href="{% if episode %}{{ episode_url|default:episode.url }}{% endif %}?t={{ turn.seconds }}">{{ turn.clock }}</a>{% endif %}
+            </p>
+            <p>{{ turn.text }}</p>
+          </li>
+        {% endfor %}
+      </ol></cast-timeline>
+      {% endlocalize %}
+    {% else %}
+      <p class="empty">{% translate "No transcript segments available." %}</p>
+    {% endif %}
+  </article>
+{% endblock content %}

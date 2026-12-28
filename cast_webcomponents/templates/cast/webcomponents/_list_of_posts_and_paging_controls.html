@@ -1,0 +1,4 @@
+{% load cast_webcomponents %}
+{# The answer to <cast-search>: the list, and the filters as they are now. #}
+{% include "./_list.html" %}
+{% if filterset and "page" not in request.GET %}{% include "./_facets.html" %}{% endif %}

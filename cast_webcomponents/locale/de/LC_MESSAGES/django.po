@@ -1,0 +1,449 @@
+# German translation of cast-webcomponents.
+msgid ""
+msgstr ""
+"Project-Id-Version: cast-webcomponents\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 17:00+0100\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: templates/cast/webcomponents/400.html
+msgid "Bad request"
+msgstr "Ungültige Anfrage"
+
+#: templates/cast/webcomponents/400.html
+msgid "The server could not make sense of this request."
+msgstr "Der Server konnte mit dieser Anfrage nichts anfangen."
+
+#: templates/cast/webcomponents/403.html
+msgid "Not allowed"
+msgstr "Kein Zugriff"
+
+#: templates/cast/webcomponents/403.html
+msgid "You do not have access to this page."
+msgstr "Auf diese Seite haben Sie keinen Zugriff."
+
+#: templates/cast/webcomponents/403_csrf.html
+msgid "The form expired"
+msgstr "Das Formular ist abgelaufen"
+
+#: templates/cast/webcomponents/403_csrf.html
+msgid "Go back, reload the page and send the form again."
+msgstr ""
+"Bitte zurückgehen, die Seite neu laden und das Formular noch einmal senden."
+
+#: templates/cast/webcomponents/404.html
+msgid "Page not found"
+msgstr "Seite nicht gefunden"
+
+#: templates/cast/webcomponents/404.html
+msgid "There is nothing at this address. It may have moved."
+msgstr ""
+"Unter dieser Adresse gibt es nichts. Vielleicht ist die Seite umgezogen."
+
+#: templates/cast/webcomponents/500.html
+msgid "Server error"
+msgstr "Serverfehler"
+
+#: templates/cast/webcomponents/500.html
+msgid "Something went wrong on our side. Please try again in a moment."
+msgstr "Bei uns ist etwas schiefgegangen. Bitte gleich noch einmal versuchen."
+
+#: templates/cast/webcomponents/_comment_form.html
+msgid "Write a comment"
+msgstr "Kommentar schreiben"
+
+#: templates/cast/webcomponents/_comment_form.html
+msgid "Reply to"
+msgstr "Antwort an"
+
+#: templates/cast/webcomponents/_comment_form.html
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: templates/cast/webcomponents/_comment_form.html
+msgid "optional"
+msgstr "freiwillig"
+
+#: templates/cast/webcomponents/_comment_form.html
+msgid "Too many comments from your connection. Please try again later."
+msgstr ""
+"Zu viele Kommentare von diesem Anschluss. Bitte später noch einmal versuchen."
+
+#: templates/cast/webcomponents/_comment_form.html
+msgid "The comment could not be sent. Please try again."
+msgstr ""
+"Der Kommentar konnte nicht gesendet werden. Bitte noch einmal versuchen."
+
+#: templates/cast/webcomponents/_comment_form.html
+msgid "Send comment"
+msgstr "Kommentar senden"
+
+#: templates/cast/webcomponents/_comments.html
+msgid "Comments"
+msgstr "Kommentare"
+
+#: templates/cast/webcomponents/_comments.html
+msgid "Thank you. Your comment appears here once it is approved."
+msgstr "Danke. Der Kommentar erscheint hier, sobald er freigegeben ist."
+
+#: templates/cast/webcomponents/_comments.html
+msgid "Anonymous"
+msgstr "Anonym"
+
+#: templates/cast/webcomponents/_comments.html
+msgid "edited"
+msgstr "bearbeitet"
+
+#: templates/cast/webcomponents/_comments.html
+msgid "Reply"
+msgstr "Antworten"
+
+#: templates/cast/webcomponents/_comments.html
+msgid "Edit"
+msgstr "Bearbeiten"
+
+#: templates/cast/webcomponents/_comments.html
+msgid "Delete this comment?"
+msgstr "Diesen Kommentar löschen?"
+
+#: templates/cast/webcomponents/_comments.html
+msgid "Delete"
+msgstr "Löschen"
+
+#: templates/cast/webcomponents/_comments.html
+msgid "Edit your comment"
+msgstr "Kommentar bearbeiten"
+
+#: templates/cast/webcomponents/_comments.html
+msgid "Save"
+msgstr "Speichern"
+
+#: templates/cast/webcomponents/_comments.html
+msgid "That did not work. Please reload the page and try again."
+msgstr ""
+"Das hat nicht geklappt. Bitte die Seite neu laden und noch einmal versuchen."
+
+#: templates/cast/webcomponents/_comments.html
+msgid "No comments yet."
+msgstr "Noch keine Kommentare."
+
+#: templates/cast/webcomponents/_comments.html
+msgid "Comments are closed."
+msgstr "Kommentare sind geschlossen."
+
+#: templates/cast/webcomponents/_contributors.html
+msgid "Hosts and Guests"
+msgstr "Mitwirkende"
+
+#: templates/cast/webcomponents/_error.html
+msgid "Error"
+msgstr "Fehler"
+
+#: templates/cast/webcomponents/_error.html
+msgid "To the home page"
+msgstr "Zur Startseite"
+
+#: templates/cast/webcomponents/_facets.html
+msgid "All"
+msgstr "Alle"
+
+#: templates/cast/webcomponents/_facets.html
+msgid "Order"
+msgstr "Reihenfolge"
+
+#: templates/cast/webcomponents/_facets.html
+msgid "Newest first"
+msgstr "Neueste zuerst"
+
+#: templates/cast/webcomponents/_facets.html
+msgid "Oldest first"
+msgstr "Älteste zuerst"
+
+#: templates/cast/webcomponents/_facets.html
+msgid "Clear search and filters"
+msgstr "Suche und Filter zurücksetzen"
+
+#: templates/cast/webcomponents/_filter_form.html
+msgid "Search"
+msgstr "Suche"
+
+#: templates/cast/webcomponents/_list.html
+msgid "Entries"
+msgstr "Einträge"
+
+#: templates/cast/webcomponents/_list.html
+msgid "No entries match. Try other words or remove a filter."
+msgstr ""
+"Nichts gefunden. Vielleicht helfen andere Wörter oder ein Filter weniger."
+
+#: templates/cast/webcomponents/_player.html
+#: templates/cast/webcomponents/base.html
+msgid "Audio player"
+msgstr "Audioplayer"
+
+#: templates/cast/webcomponents/_player.html
+msgid "Tear out this field"
+msgstr "Dieses Feld heraustrennen"
+
+#: templates/cast/webcomponents/_player.html
+msgid "The player is a web component. This code puts it into any other page:"
+msgstr ""
+"Der Player ist eine Web Component. Mit diesem Code steht er auf jeder "
+"anderen Seite:"
+
+#: templates/cast/webcomponents/_player.html
+#: templates/cast/webcomponents/_share.html
+#: templates/cast/webcomponents/feed_detail.html
+msgid "Copied"
+msgstr "Kopiert"
+
+#: templates/cast/webcomponents/_player.html
+#: templates/cast/webcomponents/_share.html
+#: templates/cast/webcomponents/feed_detail.html
+msgid "Could not copy"
+msgstr "Kopieren ging nicht"
+
+#: templates/cast/webcomponents/_player.html
+msgid "Copy the code"
+msgstr "Code kopieren"
+
+#: templates/cast/webcomponents/_player.html
+msgid "Download"
+msgstr "Herunterladen"
+
+#: templates/cast/webcomponents/_player.html
+msgid "Chapters"
+msgstr "Kapitel"
+
+#: templates/cast/webcomponents/_share.html
+msgid "Share"
+msgstr "Teilen"
+
+#: templates/cast/webcomponents/_share.html templatetags/cast_webcomponents.py
+msgid "E-mail"
+msgstr "E-Mail"
+
+#: templates/cast/webcomponents/_share.html
+msgid "Copy link"
+msgstr "Link kopieren"
+
+#: templates/cast/webcomponents/_share.html
+msgid "Share …"
+msgstr "Teilen …"
+
+#: templates/cast/webcomponents/_share.html
+#: templates/cast/webcomponents/feed_detail.html
+#, python-format
+msgid "Back to %(title)s"
+msgstr "Zurück zu %(title)s"
+
+#: templates/cast/webcomponents/_transcript_details.html
+#: templates/cast/webcomponents/transcript.html
+msgid "Transcript"
+msgstr "Transkript"
+
+#: templates/cast/webcomponents/_transcript_details.html
+msgid "Read along"
+msgstr "Mitlesen"
+
+#: templates/cast/webcomponents/_transcript_details.html
+msgid "Open the transcript"
+msgstr "Transkript öffnen"
+
+#: templates/cast/webcomponents/base.html
+msgid "Skip to content"
+msgstr "Zum Inhalt springen"
+
+#: templates/cast/webcomponents/base.html
+msgid "Site"
+msgstr "Website"
+
+#: templates/cast/webcomponents/base.html
+msgid "Home"
+msgstr "Startseite"
+
+#: templates/cast/webcomponents/base.html
+msgid "Appearance"
+msgstr "Darstellung"
+
+#: templates/cast/webcomponents/base.html
+msgid "System"
+msgstr "System"
+
+#: templates/cast/webcomponents/base.html
+msgid "Light"
+msgstr "Hell"
+
+#: templates/cast/webcomponents/base.html
+msgid "Dark"
+msgstr "Dunkel"
+
+#: templates/cast/webcomponents/base.html
+#: templates/cast/webcomponents/select_theme.html
+msgctxt "look of the site"
+msgid "Theme"
+msgstr "Theme"
+
+#: templates/cast/webcomponents/base.html
+msgctxt "look of the site"
+msgid "Select Theme"
+msgstr "Theme auswählen"
+
+#: templates/cast/webcomponents/blog_list_of_posts.html
+msgid "Podcast"
+msgstr "Podcast"
+
+#: templates/cast/webcomponents/blog_list_of_posts.html
+msgid "Blog"
+msgstr "Blog"
+
+#: templates/cast/webcomponents/blog_list_of_posts.html
+msgid "About"
+msgstr "Worum es geht"
+
+#: templates/cast/webcomponents/blog_list_of_posts.html
+#: templates/cast/webcomponents/feed_detail.html
+msgid "Listen in"
+msgstr "Hören bei"
+
+#: templates/cast/webcomponents/blog_list_of_posts.html
+#: templates/cast/webcomponents/feed_detail.html
+msgid "Subscribe"
+msgstr "Abonnieren"
+
+#: templates/cast/webcomponents/blog_list_of_posts.html
+msgid "All ways to subscribe"
+msgstr "Alle Wege zum Abo"
+
+#: templates/cast/webcomponents/blog_list_of_posts.html
+#: templates/cast/webcomponents/feed_detail.html
+msgid "Feeds"
+msgstr "Feeds"
+
+#: templates/cast/webcomponents/blog_list_of_posts.html
+#: templates/cast/webcomponents/feed_detail.html
+msgid "Follow"
+msgstr "Folgen"
+
+#: templates/cast/webcomponents/feed_detail.html
+msgid "Podcast feeds"
+msgstr "Podcast-Feeds"
+
+#: templates/cast/webcomponents/feed_detail.html
+msgid ""
+"Copy an address into your podcast app. M4A is a good choice for almost "
+"everyone."
+msgstr "Eine Adresse in die Podcast-App kopieren. M4A passt fast immer."
+
+#: templates/cast/webcomponents/feed_detail.html
+msgid "Format"
+msgstr "Format"
+
+#: templates/cast/webcomponents/feed_detail.html
+msgid "Copy"
+msgstr "Kopieren"
+
+#: templates/cast/webcomponents/feed_detail.html
+msgid "Copy address"
+msgstr "Adresse kopieren"
+
+#: templates/cast/webcomponents/feed_detail.html
+msgid "All posts as a feed"
+msgstr "Alle Beiträge als Feed"
+
+#: templates/cast/webcomponents/feed_detail.html
+msgid "By e-mail"
+msgstr "Per E-Mail"
+
+#: templates/cast/webcomponents/gallery.html
+#, python-format
+msgid "Open image %(number)s"
+msgstr "Bild %(number)s öffnen"
+
+#: templates/cast/webcomponents/pagination.html
+msgid "Pages"
+msgstr "Seiten"
+
+#: templates/cast/webcomponents/pagination.html
+msgid "Previous"
+msgstr "Zurück"
+
+#: templates/cast/webcomponents/pagination.html
+#, python-format
+msgid "Page %(number)s"
+msgstr "Seite %(number)s"
+
+#: templates/cast/webcomponents/pagination.html
+msgid "Next"
+msgstr "Weiter"
+
+#: templates/cast/webcomponents/post_body.html
+msgid "Comment on this post"
+msgstr "Diesen Beitrag kommentieren"
+
+#: templates/cast/webcomponents/post_body.html
+#, python-format
+msgid "Episode %(number)s"
+msgstr "Folge %(number)s"
+
+#: templates/cast/webcomponents/post_body.html
+msgid "Episode"
+msgstr "Folge"
+
+#: templates/cast/webcomponents/post_body.html
+msgid "Post"
+msgstr "Beitrag"
+
+#: templates/cast/webcomponents/post_body.html
+#: templates/cast/webcomponents/transcript.html
+msgid "Published"
+msgstr "Erschienen"
+
+#: templates/cast/webcomponents/post_body.html
+msgid "Duration"
+msgstr "Dauer"
+
+#: templates/cast/webcomponents/post_body.html
+msgid "By"
+msgstr "Von"
+
+#: templates/cast/webcomponents/post_body.html
+msgid "Filed under"
+msgstr "Abgelegt unter"
+
+#: templates/cast/webcomponents/post_body.html
+msgid "Show notes and comments"
+msgstr "Shownotes und Kommentare"
+
+#: templates/cast/webcomponents/post_body.html
+msgid "Read more"
+msgstr "Weiterlesen"
+
+#: templates/cast/webcomponents/transcript.html
+#, python-format
+msgid "Transcript: %(title)s"
+msgstr "Transkript: %(title)s"
+
+#: templates/cast/webcomponents/transcript.html
+msgid "Back to episode"
+msgstr "Zurück zur Folge"
+
+#: templates/cast/webcomponents/transcript.html
+msgid "No transcript segments available."
+msgstr "Kein Transkript vorhanden."
+
+#: templatetags/cast_webcomponents.py
+msgid "Categories"
+msgstr "Kategorien"
+
+#: templatetags/cast_webcomponents.py
+msgid "Tags"
+msgstr "Schlagwörter"
+
+#: templatetags/cast_webcomponents.py
+msgid "Month"
+msgstr "Monat"

@@ -1,0 +1,63 @@
+{% extends "./base.html" %}
+{% load i18n wagtailcore_tags wagtailimages_tags cast_webcomponents %}
+
+{% block sheet %}list{% endblock sheet %}
+{% block title %}{{ page.seo_title|default:page.title }}{% endblock title %}
+
+{% block meta %}
+  {{ block.super }}
+  <link rel="canonical" href="{{ canonical_url }}">
+{% endblock meta %}
+
+{% block before_main %}
+  {% cast_webcomponents_subscribe_url as subscribe_url %}
+  {% cast_webcomponents_platforms as platforms %}
+  {% cast_webcomponents_follow_links as profiles %}
+  <header class="head head--list">
+    {% if page.cover_image %}
+      <div class="field field--cover">
+        {% image page.cover_image fill-320x320 format-webp as small_cover %}
+        {% image page.cover_image fill-640x640 format-webp as cover %}
+        <img class="cover" src="{{ small_cover.url }}" srcset="{{ small_cover.url }} {{ small_cover.width }}w, {{ cover.url }} {{ cover.width }}w" sizes="(min-width: 40rem) 14rem, 8rem" width="{{ small_cover.width }}" height="{{ small_cover.height }}" alt="{{ page.cover_alt_text }}">
+      </div>
+    {% endif %}
+    <div class="field field--title">
+      <span class="label">{% if blog|cast_webcomponents_is_podcast %}{% translate "Podcast" %}{% else %}{% translate "Blog" %}{% endif %}</span>
+      <h1>{% block hero_title %}{{ page.title }}{% endblock hero_title %}</h1>
+    </div>
+    <div class="head-row">
+      {% if page.description %}
+        <div class="field field--about">
+          <span class="label">{% translate "About" %}</span>
+          <div class="prose">{% block hero_tagline %}{{ page.description|richtext }}{% endblock hero_tagline %}</div>
+        </div>
+      {% endif %}
+      {% block feeds %}
+        {% if subscribe_url or platforms %}
+          <div class="field field--subscribe">
+            <span class="label">{% if platforms %}{% translate "Listen in" %}{% else %}{% translate "Subscribe" %}{% endif %}</span>
+            <ul class="links">
+              {% for link in platforms %}<li><a href="{{ link.url }}" rel="noopener">{{ link.label }}</a></li>{% endfor %}
+              {% if subscribe_url %}<li><a class="strong" href="{{ subscribe_url }}">{% if platforms %}{% translate "All ways to subscribe" %}{% else %}{% translate "Feeds" %}{% endif %}</a></li>{% endif %}
+            </ul>
+          </div>
+        {% endif %}
+        {% if profiles %}
+          <div class="field field--profiles">
+            <span class="label">{% translate "Follow" %}</span>
+            <ul class="links">
+              {% for link in profiles %}<li><a href="{{ link.url }}" rel="{{ link.rel }} noopener">{{ link.label }}</a></li>{% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+      {% endblock feeds %}
+    </div>
+  </header>
+{% endblock before_main %}
+
+{% block content %}
+  <cast-search>
+    {% block filters %}{% include "./_filter_form.html" %}{% endblock filters %}
+    <div id="paging-area">{% include "./_list.html" %}</div>
+  </cast-search>
+{% endblock content %}

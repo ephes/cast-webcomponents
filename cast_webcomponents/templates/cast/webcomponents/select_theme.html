@@ -1,0 +1,12 @@
+{% load i18n cast_webcomponents %}
+{% cast_webcomponents_theme_return as return_url %}
+<form action="{% url 'cast:select-theme' %}" method="post" class="theme-form">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ return_url }}">
+  <span class="label" id="theme-label">{% translate "Theme" context "look of the site" %}</span>
+  <ul aria-labelledby="theme-label">
+    {% for slug, name in template_base_dir_choices %}
+      <li><button type="submit" class="tick" name="template_base_dir" value="{{ slug }}"{% if slug == template_base_dir %} aria-current="true"{% endif %}>{{ name|cast_webcomponents_theme_name }}</button></li>
+    {% endfor %}
+  </ul>
+</form>

@@ -1,0 +1,22 @@
+/* The shadow root of <cast-stamp>. */
+
+:host { display: inline-block; vertical-align: top }
+:host([hidden]) { display: none }
+:host .frame {
+  display: inline-block;
+  margin: .1em 0 0 .1em;
+  padding: .28em .5em .22em;
+  border: 2px solid;
+  color: var(--cast-stamp, light-dark(#b5261e, #ff9f8e));
+  font: 1.5rem/1 var(--cast-label-font, "Vordruck Label", "Arial Narrow", Arial, sans-serif);
+  letter-spacing: normal;
+  text-transform: uppercase;
+  white-space: nowrap;
+  rotate: var(--cast-stamp-turn, -4deg);
+}
+:host .office { display: none }
+:host([office]) .frame { margin: .2em 0 .1em .15em; padding: .35em .6em .3em; border-width: 3px; font-size: 2rem; rotate: var(--cast-stamp-turn, -6deg); animation: stamp .24s cubic-bezier(.3, 0, .2, 1) }
+/* The office that received it: at most as wide as the date. */
+:host([office]) .office { display: block; width: 0; min-width: 100%; margin-bottom: .35em; padding-bottom: .3em; border-bottom: 2px solid; font-size: .5em; line-height: 1.1; text-align: center; text-transform: none; white-space: normal }
+@keyframes stamp { from { opacity: 0; scale: 1.25 } 70% { opacity: 1; scale: .97 } }
+@media (prefers-reduced-motion: reduce) { :host .frame { animation: none !important } }

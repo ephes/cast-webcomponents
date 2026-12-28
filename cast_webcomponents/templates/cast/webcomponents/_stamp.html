@@ -1,0 +1,2 @@
+{% load cast_webcomponents %}
+<cast-stamp class="stamp"{% if office %} office="{{ office }}"{% endif %}>{% cast_webcomponents_stamp_root office|default:"" %}<time datetime="{{ date|date:'c' }}">{{ date|date:"j M Y" }}</time></cast-stamp>

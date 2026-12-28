@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Run the local cast-htmx example site."""
+"""Run the local cast-webcomponents example site."""
 
 import os
 import sys

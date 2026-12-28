@@ -1,4 +1,4 @@
-"""Build the web fonts of cast-htmx from the Computer Modern Unicode fonts.
+r"""Build the web fonts of cast-webcomponents from the Computer Modern Unicode fonts.
 
 Source: https://mirrors.ctan.org/fonts/cm-unicode/fonts/otf/ (version 0.7.0, SIL OFL 1.1)
   cmunorm.otf  CMU Concrete Roman               -> vordruck-entry.woff2
@@ -11,7 +11,8 @@ middle of the line, the tilde lowered from accent height to the height of the
 minus sign, renamed (the OFL reserves "Computer Modern Unicode fonts").
 
 Put the four .otf files next to this script, then run:
-  uv run --with fonttools --with brotli python scripts/build_fonts.py cast_htmx/static/cast_htmx/fonts
+  uv run --with fonttools --with brotli python scripts/build_fonts.py \
+    cast_webcomponents/static/cast_webcomponents/fonts
 """
 
 import sys
@@ -71,10 +72,11 @@ def build(source: Path, target: Path, family: str, style: str, weight: int) -> N
     name = font["name"]
     postscript = f"{family}-{style}".replace(" ", "")
     for name_id, value in {
-        0: "Copyright (C) 2003-2009 Andrey V. Panov. Modified for cast-htmx: subset, renamed, new vertical metrics.",
+        0: "Copyright (C) 2003-2009 Andrey V. Panov. "
+        "Modified for cast-webcomponents: subset, renamed, new vertical metrics.",
         1: family,
         2: style,
-        3: f"cast-htmx:{postscript}",
+        3: f"cast-webcomponents:{postscript}",
         4: f"{family} {style}",
         6: postscript,
         13: "SIL Open Font License, Version 1.1",

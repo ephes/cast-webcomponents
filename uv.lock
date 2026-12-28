@@ -50,7 +50,7 @@ wheels = [
 ]
 
 [[package]]
-name = "cast-htmx"
+name = "cast-webcomponents"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [

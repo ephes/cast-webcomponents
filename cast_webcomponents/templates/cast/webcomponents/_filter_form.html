@@ -1,0 +1,14 @@
+{% load i18n cast_webcomponents %}
+{% if filterset.form %}
+  <search class="filters">
+    <form class="filter-form" action="{{ request.path }}" method="get">
+      <div class="field field--search">
+        <label class="label" for="search">{% translate "Search" %}</label>
+        <input type="search" id="search" name="search" value="{{ request.GET.search|default:'' }}" autocomplete="off" enterkeyhint="search">
+        <button type="submit">{% translate "Search" %}</button>
+      </div>
+      {% if request.GET.theme %}<input type="hidden" name="theme" value="{{ request.GET.theme }}">{% endif %}
+      {% include "./_facets.html" %}
+    </form>
+  </search>
+{% endif %}

@@ -1,0 +1,8 @@
+{% load i18n %}
+{# The text is long, so it is fetched when the field is opened. The link is the way without a script. #}
+<details class="field transcript-field">
+  <summary><span class="label">{% translate "Transcript" %}</span> <span class="value">{% translate "Read along" %}</span></summary>
+  <cast-include class="transcript-body" src="{{ episode_transcript_url }}?theme=webcomponents" select=".turns-box">
+    <p><a href="{{ episode_transcript_url }}">{% translate "Open the transcript" %}</a></p>
+  </cast-include>
+</details>

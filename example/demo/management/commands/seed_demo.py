@@ -334,7 +334,7 @@ def build_transcript(speakers: list[str], rng: random.Random) -> dict:
 
 
 class Command(BaseCommand):
-    help = "Create a synthetic podcast for trying out the htmx theme. Safe to run again: it replaces its own content."
+    help = "Create a synthetic podcast for trying out the theme. Safe to run again: it replaces its own content."
 
     def handle(self, *args, **options):
         site = Site.objects.filter(is_default_site=True).first() or Site.objects.first()
@@ -393,7 +393,7 @@ class Command(BaseCommand):
                 "New episodes every other week, with chapters and full transcripts.</p>"
             ),
             author="Mara Lindqvist and Tobias Arendt",
-            template_base_dir="htmx",
+            template_base_dir="webcomponents",
             cover_image=pictures[0],
             cover_alt_text="Ground Loop cover",
             itunes_artwork=artwork,
@@ -403,7 +403,7 @@ class Command(BaseCommand):
         if root.title.startswith("Welcome to your new Wagtail site"):
             root.title = "Home"
             root.save()
-        TemplateBaseDirectory.objects.update_or_create(site=site, defaults={"name": "htmx"})
+        TemplateBaseDirectory.objects.update_or_create(site=site, defaults={"name": "webcomponents"})
 
         categories = {}
         for name in ("Audio", "Web", "Backend"):

@@ -1,4 +1,4 @@
-"""Settings for the local cast-htmx example site (development only)."""
+"""Settings for the local cast-webcomponents example site (development only)."""
 
 import os
 from pathlib import Path
@@ -9,7 +9,7 @@ from cast import CAST_APPS, CAST_MIDDLEWARE
 BASE_DIR = Path(__file__).resolve().parent
 
 DEBUG = True
-SECRET_KEY = "cast-htmx-example-not-a-secret"  # development only
+SECRET_KEY = "cast-webcomponents-example-not-a-secret"  # development only
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
 
 SITE_ID = 1
@@ -26,7 +26,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.admin",
     *CAST_APPS,  # already contains django_vite
-    "cast_htmx.apps.CastHtmxConfig",
+    "cast_webcomponents.apps.CastWebcomponentsConfig",
     "example.demo",
 ]
 
@@ -63,18 +63,18 @@ TEMPLATES = [
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": os.environ.get("CAST_HTMX_EXAMPLE_DB", BASE_DIR / "db.sqlite3"),
+        "NAME": os.environ.get("CAST_WEBCOMPONENTS_EXAMPLE_DB", BASE_DIR / "db.sqlite3"),
     }
 }
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
-MEDIA_ROOT = Path(os.environ.get("CAST_HTMX_EXAMPLE_MEDIA", BASE_DIR / "media"))
+MEDIA_ROOT = Path(os.environ.get("CAST_WEBCOMPONENTS_EXAMPLE_MEDIA", BASE_DIR / "media"))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-WAGTAIL_SITE_NAME = "cast-htmx example"
+WAGTAIL_SITE_NAME = "cast-webcomponents example"
 WAGTAILADMIN_BASE_URL = "http://localhost:8000"
 
 CRISPY_TEMPLATE_PACK = "bootstrap4"
@@ -86,7 +86,7 @@ CAST_COMMENTS_ENABLED = True
 CAST_COMMENTS_ALLOW_AUTHOR_EDITS = True
 
 # Optional: the name shown for the theme in django-cast's theme chooser.
-CAST_CUSTOM_THEMES = [("htmx", "htmx")]
+CAST_CUSTOM_THEMES = [("webcomponents", "Web Components")]
 
 # Fictional destinations for the demo podcast.
 CAST_FOLLOW_LINKS = {
@@ -97,7 +97,7 @@ CAST_FOLLOW_LINKS = {
     "linkedin": "https://www.linkedin.com/company/ground-loop-demo/",
 }
 
-# django-cast's own bundle, used by its built-in themes. The htmx theme has no build step.
+# django-cast's own bundle, used by its built-in themes. The theme has no build step.
 DJANGO_VITE = {
     "cast": {
         "dev_mode": False,

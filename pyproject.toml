@@ -3,15 +3,15 @@ requires = ["uv_build>=0.7.19,<0.12"]
 build-backend = "uv_build"
 
 [project]
-name = "cast-htmx"
+name = "cast-webcomponents"
 version = "0.0.1"
-description = "htmx theme for django-cast: finished pages from Django, no framework, no build step"
+description = "Web Components theme for django-cast: finished pages from Django, no framework, no build step"
 readme = "README.md"
 authors = [{ name = "Jochen Wersdörfer" }]
 requires-python = ">=3.11"
 license = "BSD-3-Clause"
-license-files = ["LICENSE", "cast_htmx/static/cast_htmx/htmx-LICENSE.txt", "cast_htmx/static/cast_htmx/fonts/OFL.txt"]
-keywords = ["blog", "podcast", "video", "audio", "htmx"]
+license-files = ["LICENSE", "cast_webcomponents/static/cast_webcomponents/fonts/OFL.txt"]
+keywords = ["blog", "podcast", "video", "audio", "web components", "custom elements"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Web Environment",
@@ -24,7 +24,7 @@ classifiers = [
 dependencies = ["django-cast>=0.2.71"]
 
 [project.urls]
-Source = "https://github.com/ephes/cast-htmx"
+Source = "https://github.com/ephes/cast-webcomponents"
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-django>=4.9", "ruff>=0.8"]
@@ -40,7 +40,7 @@ environments = ["python_full_version >= '3.11.5'"]
 
 [tool.uv.build-backend]
 module-root = ""
-module-name = "cast_htmx"
+module-name = "cast_webcomponents"
 
 [tool.ruff]
 line-length = 119

@@ -4,7 +4,7 @@ Usage (from the repository root):
     python scripts/messages.py          # update django.po and compile django.mo
     python scripts/messages.py --check  # exit 1 if the committed pair is stale
 
-Extraction runs on a copy of ``cast_htmx`` so a check never touches the tree and
+Extraction runs on a copy of ``cast_webcomponents`` so a check never touches the tree and
 only the package's own sources are scanned (never ``build/`` or ``tests/``). The
 volatile ``POT-Creation-Date`` header is kept from the committed catalog, so an
 unchanged source tree yields an identical ``.po``.
@@ -30,7 +30,7 @@ from django.core.management import call_command
 from django.core.management.commands.makemessages import Command as MakeMessagesCommand
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "cast_htmx"
+PACKAGE = ROOT / "cast_webcomponents"
 LOCALES = ["de"]
 IGNORED = ["static", "__pycache__"]
 CREATION_DATE = re.compile(rb'^"POT-Creation-Date: .*"$', re.MULTILINE)
@@ -98,8 +98,8 @@ def main(check: bool) -> int:
         settings.configure(USE_I18N=True)
     django.setup()
     stale = []
-    with TemporaryDirectory(prefix="cast-htmx-messages-") as temporary:
-        staged = Path(temporary) / "cast_htmx"
+    with TemporaryDirectory(prefix="cast-webcomponents-messages-") as temporary:
+        staged = Path(temporary) / "cast_webcomponents"
         shutil.copytree(PACKAGE, staged, ignore=shutil.ignore_patterns(*IGNORED, "*.pyc"))
         generate(staged)
         for locale in LOCALES:

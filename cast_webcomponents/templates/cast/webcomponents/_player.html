@@ -1,0 +1,42 @@
+{% load i18n l10n cast_webcomponents %}
+{% localize off %}
+{% if player and render_detail %}
+  <section class="player" aria-label="{% translate 'Audio player' %}">
+    <cast-player key="{{ player.id }}" heading="{{ player.title }}" show="{{ player.show }}" href="{{ player.url }}" poster="{{ player.poster }}" seconds="{{ player.seconds }}" bare from-address>
+      {% cast_webcomponents_player_root player %}
+      {% include "./_audio.html" %}
+    </cast-player>
+    {# The field can be torn out along its perforation and glued into any other page. #}
+    {% if request %}
+      <details class="tear-off">
+        <summary>{% translate "Tear out this field" %}</summary>
+        <div class="tear-off-body">
+          <p>{% translate "The player is a web component. This code puts it into any other page:" %}</p>
+          {% cast_webcomponents_embed player as embed %}
+          <pre tabindex="0"><code>{{ embed }}</code></pre>
+          <cast-copy class="needs-js" value="{{ embed }}" copied="{% translate 'Copied' %}" failed="{% translate 'Could not copy' %}"><button type="button">{% translate "Copy the code" %}</button></cast-copy>
+        </div>
+      </details>
+    {% endif %}
+    <div class="downloads">
+      <span class="label">{% translate "Download" %}</span>
+      <ul class="links">{% for source in player.sources %}<li><a href="{{ source.src }}" download>{{ source.src|cast_webcomponents_suffix }}</a></li>{% endfor %}</ul>
+    </div>
+  </section>
+  {% if player.chapters %}
+    <details class="field chapters">
+      <summary><span class="label">{% translate "Chapters" %}</span> <span class="value">{{ player.chapters|length }}</span></summary>
+      <cast-timeline for="{{ player.id }}">
+        <ol>
+          {% for chapter in player.chapters %}<li><a href="?t={{ chapter.seconds }}" data-at="{{ chapter.start|unlocalize }}"><time>{{ chapter.clock }}</time> <span>{{ chapter.title }}</span></a></li>{% endfor %}
+        </ol>
+      </cast-timeline>
+    </details>
+  {% endif %}
+{% elif player %}
+  <cast-player key="{{ player.id }}" heading="{{ player.title }}" show="{{ player.show }}" href="{{ player.url }}" poster="{{ player.poster }}" seconds="{{ player.seconds }}" compact>
+    {% cast_webcomponents_player_root player compact=True %}
+    {% include "./_audio.html" %}
+  </cast-player>
+{% endif %}
+{% endlocalize %}
