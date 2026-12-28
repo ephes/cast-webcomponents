@@ -79,8 +79,12 @@ Blocks of `base.html`: `title`, `meta` (with `description` in it), `css`, `icon`
 `podlove_subscribe_button`.
 
 Content with headings of its own, such as webmentions, fits into the outline of
-the page with `{% filter cast_webcomponents_headings:2 %}…{% endfilter %}`: its
-headings begin one level below the given one.
+the page with a filter. Its headings then begin one level below the given one:
+
+```django
+{% load cast_webcomponents %}
+{% filter cast_webcomponents_headings:2 %}{% show_webmentions page.full_url %}{% endfilter %}
+```
 
 Three rules keep the page changes working:
 
