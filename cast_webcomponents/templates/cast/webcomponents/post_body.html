@@ -10,7 +10,7 @@
   <article class="{% if render_detail %}post{% else %}entry{% endif %}{% if entry.audio %} is-episode{% endif %}">
     <header class="head head--{% if render_detail %}post{% else %}entry{% endif %}">
       <div class="field field--title">
-        <span class="label">{% if entry.number %}{% blocktranslate with number=entry.number %}Episode {{ number }}{% endblocktranslate %}{% elif entry.audio %}{% translate "Episode" %}{% else %}{% translate "Post" %}{% endif %}</span>
+        <span class="label">{% if entry.number %}{% blocktranslate with number=entry.number %}Episode {{ number }}{% endblocktranslate %}{% elif entry.audio %}{% translate "Episode" context "cast-webcomponents" %}{% else %}{% translate "Post" context "cast-webcomponents" %}{% endif %}</span>
         {% if render_detail %}<h1>{{ page.title }}</h1>{% else %}<h2><a href="{{ page.page_url }}">{{ page.title }}</a></h2>{% endif %}
       </div>
       <div class="field field--date">
@@ -18,7 +18,7 @@
         {% if render_detail %}{% include "./_stamp.html" with date=page.visible_date office=blog.title %}{% else %}{% include "./_stamp.html" with date=page.visible_date office="" %}{% endif %}
       </div>
       {% if entry.duration %}
-        <div class="field field--duration"><span class="label">{% translate "Duration" %}</span><span class="value">{{ entry.duration }}</span></div>
+        <div class="field field--duration"><span class="label">{% translate "Duration" context "cast-webcomponents" %}</span><span class="value">{{ entry.duration }}</span></div>
       {% endif %}
       {% if render_detail and page.owner %}
         <div class="field field--author"><span class="label">{% translate "By" %}</span><span class="value">{% firstof page.owner.get_full_name page.owner.username|title %}</span></div>

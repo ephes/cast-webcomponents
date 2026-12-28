@@ -1,10 +1,14 @@
 """The pages of the theme as Django delivers them."""
 
+import gettext
 import json
 import re
 from html import unescape
+from pathlib import Path
 from types import SimpleNamespace
 
+import cast
+import django
 import pytest
 from cast import devdata
 from cast.models import ChapterMark, Episode, NewsletterSettings
@@ -17,6 +21,7 @@ from django.utils.safestring import mark_safe
 from django_comments import get_model as get_comment_model
 from wagtail.models import PageViewRestriction
 
+import cast_webcomponents
 from cast_webcomponents.elements import shadow_root
 
 FRAGMENT = {"HTTP_HX_REQUEST": "true", "HTTP_HX_TARGET": "paging-area"}
@@ -455,3 +460,24 @@ def test_site_page_without_a_blog(rf, db):
 def test_headings_of_a_site_follow_the_title():
     source = "{% filter cast_webcomponents_headings:2 %}<h4>A</h4><h5>B</h5><h4>C</h4>{% endfilter %}"
     assert Template("{% load cast_webcomponents %}" + source).render(Context()) == "<h3>A</h3><h4>B</h4><h3>C</h3>"
+
+
+def test_german_texts_change_no_other_theme():
+    """All apps share one catalog: a text that means something else here needs a context of its own."""
+
+    def catalog(package):
+        root = Path(package.__file__).parent
+        path = next(path for path in (root / "locale", root / "conf/locale") if path.exists())
+        with (path / "de/LC_MESSAGES/django.mo").open("rb") as handle:
+            return gettext.GNUTranslations(handle)._catalog
+
+    own = catalog(cast_webcomponents)
+    for package in (cast, django):
+        other = catalog(package)
+        assert {text: own[text] for text in own.keys() & other.keys() if text and own[text] != other[text]} == {}
+
+
+def test_german_labels_are_the_ones_of_the_theme():
+    with translation.override("de"):
+        assert "Mitwirkende" in render_to_string("cast/webcomponents/_contributors.html")
+        assert translation.pgettext("cast-webcomponents", "Post") == "Beitrag"

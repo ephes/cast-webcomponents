@@ -16,7 +16,7 @@
           <span class="label">{% translate "Published" %}</span>
           {% include "./_stamp.html" with date=episode.visible_date office="" %}
         </div>
-        <div class="field field--back"><a href="{{ episode_url|default:episode.url }}">{% translate "Back to episode" %}</a></div>
+        <div class="field field--back"><a href="{{ episode_url|default:episode.url }}">{% translate "Back to episode" context "cast-webcomponents" %}</a></div>
       {% endif %}
     </header>
     {% cast_webcomponents_turns transcript as turns %}
@@ -35,7 +35,7 @@
       </ol></cast-timeline>
       {% endlocalize %}
     {% else %}
-      <p class="empty">{% translate "No transcript segments available." %}</p>
+      <p class="empty">{% translate "No transcript segments available." context "cast-webcomponents" %}</p>
     {% endif %}
   </article>
 {% endblock content %}

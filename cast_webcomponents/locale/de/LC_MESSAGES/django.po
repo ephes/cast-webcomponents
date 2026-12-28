@@ -132,10 +132,12 @@ msgid "No comments yet."
 msgstr "Noch keine Kommentare."
 
 #: templates/cast/webcomponents/_comments.html
+msgctxt "cast-webcomponents"
 msgid "Comments are closed."
 msgstr "Kommentare sind geschlossen."
 
 #: templates/cast/webcomponents/_contributors.html
+msgctxt "cast-webcomponents"
 msgid "Hosts and Guests"
 msgstr "Mitwirkende"
 
@@ -391,10 +393,12 @@ msgid "Episode %(number)s"
 msgstr "Folge %(number)s"
 
 #: templates/cast/webcomponents/post_body.html
+msgctxt "cast-webcomponents"
 msgid "Episode"
 msgstr "Folge"
 
 #: templates/cast/webcomponents/post_body.html
+msgctxt "cast-webcomponents"
 msgid "Post"
 msgstr "Beitrag"
 
@@ -404,6 +408,7 @@ msgid "Published"
 msgstr "Erschienen"
 
 #: templates/cast/webcomponents/post_body.html
+msgctxt "cast-webcomponents"
 msgid "Duration"
 msgstr "Dauer"
 
@@ -429,10 +434,12 @@ msgid "Transcript: %(title)s"
 msgstr "Transkript: %(title)s"
 
 #: templates/cast/webcomponents/transcript.html
+msgctxt "cast-webcomponents"
 msgid "Back to episode"
 msgstr "Zurück zur Folge"
 
 #: templates/cast/webcomponents/transcript.html
+msgctxt "cast-webcomponents"
 msgid "No transcript segments available."
 msgstr "Kein Transkript vorhanden."
 

@@ -39,5 +39,5 @@
   {% else %}
     <p class="empty">{% translate "No comments yet." %}</p>
   {% endif %}
-  {% if page|comments_are_open %}{% include "./_comment_form.html" %}{% else %}<p class="empty">{% translate "Comments are closed." %}</p>{% endif %}
+  {% if page|comments_are_open %}{% include "./_comment_form.html" %}{% else %}<p class="empty">{% translate "Comments are closed." context "cast-webcomponents" %}</p>{% endif %}
 </section></cast-comments>
