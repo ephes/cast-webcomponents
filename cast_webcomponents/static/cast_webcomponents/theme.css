@@ -37,11 +37,23 @@
   font-display: optional;
 }
 /* For the browser the next page of <cast-pages> is still the same one, where a late font stays unused.
-   Under these names it is taken then, see .turned. */
+   Under these names it is taken then, see .turned. Bold and italic may be new on that page, and stay optional. */
 @font-face {
   font-family: "Vordruck Entry Late";
   src: url("fonts/vordruck-entry.woff2") format("woff2");
   font-display: swap;
+}
+@font-face {
+  font-family: "Vordruck Entry Late";
+  src: url("fonts/vordruck-entry-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: optional;
+}
+@font-face {
+  font-family: "Vordruck Entry Late";
+  src: url("fonts/vordruck-entry-italic.woff2") format("woff2");
+  font-style: italic;
+  font-display: optional;
 }
 @font-face {
   font-family: "Vordruck Label Late";

@@ -493,12 +493,18 @@ def test_late_fonts_do_not_move_the_page():
     """A font that comes after the first paint may only be used under the names for the next page."""
     css = (Path(cast_webcomponents.__file__).parent / "static/cast_webcomponents/theme.css").read_text()
     faces = re.findall(r'@font-face \{\s*font-family: "(Vordruck[^"]*)";([^}]*)\}', css)
-    display = {(family, "optional" in rules) for family, rules in faces}
-    assert display == {
-        ("Vordruck Entry", True),
-        ("Vordruck Label", True),
-        ("Vordruck Entry Late", False),
-        ("Vordruck Label Late", False),
+    swapped = {
+        (family, file)
+        for family, rules in faces
+        if "swap" in rules
+        for file in re.findall(r"[\w-]+(?=\.woff2)", rules)
     }
+    assert swapped == {("Vordruck Entry Late", "vordruck-entry"), ("Vordruck Label Late", "vordruck-label")}
+    # Both families have the same faces, or browsers make up a bold and an italic of their own.
+    files = {
+        name: sorted(re.findall(r"[\w-]+(?=\.woff2)", "".join(r for f, r in faces if f == name))) for name, _ in faces
+    }
+    assert files["Vordruck Entry"] == files["Vordruck Entry Late"]
+    assert files["Vordruck Label"] == files["Vordruck Label Late"]
     first_page = element(css, r":root \{.*?\n\}")
     assert "Late" not in first_page and "Vordruck Entry" in first_page
