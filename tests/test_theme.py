@@ -569,3 +569,32 @@ def test_pictures_without_the_module_of_django_cast(monkeypatch):
     monkeypatch.setattr(theme_tags, "page_pictures", None)
     picture, video = rendered_blocks([block_of("image", PICTURE), block_of("video", VIDEO)], render_detail=True)
     assert "/media/large.avif" in picture and "/media/poster.jpg" in video
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        '<a href="/a.jpg"><picture><img src="a" alt=""></picture></a>',
+        '<a href="/a.jpg" aria-label=""> <img src="a" alt=" "> </a>',
+        '<a href="/a.jpg"><img src="a">&nbsp;</a>',
+    ],
+)
+def test_links_to_pictures_without_a_text_get_a_name(link):
+    (html,) = rendered_blocks([block_of("image", link)], render_detail=True)
+    assert re.findall(r'aria-label="([^"]*)"', html) == ["Open image"]
+    with translation.override("de"):
+        assert 'aria-label="Bild öffnen"' in rendered_blocks([block_of("image", link)])[0]
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        '<a href="/a.jpg"><img src="a" alt="A tree"></a>',
+        '<a href="/a.jpg" title="A tree"><img src="a" alt=""></a>',
+        '<a href="/a.jpg" aria-label="A tree"><img src="a" alt=""></a>',
+        '<a href="/a.jpg"><img src="a" alt=""> A tree</a>',
+        '<a href="/">A tree</a> <img src="a" alt="">',
+    ],
+)
+def test_links_with_a_name_keep_it(link):
+    assert "Open image" not in rendered_blocks([block_of("image", link)], render_detail=True)[0]

@@ -24,6 +24,7 @@ from django.utils.html import escape, format_html, strip_tags
 from django.utils.safestring import mark_safe
 from django.utils.text import Truncator
 from django.utils.translation import gettext as _
+from django.utils.translation import pgettext
 
 from ..elements import PATH, shadow_root
 
@@ -295,6 +296,32 @@ def cast_webcomponents_headings(html: str, title: int) -> str:
     return headings_below(title, html, [])
 
 
+LINK = re.compile(r"""<a\b((?:[^>"']|"[^"]*"|'[^']*')*)>(.*?)</a\s*>""", re.IGNORECASE | re.DOTALL)
+# Something that names a link to a picture: an alternative text, a label or a title that is not empty.
+NAME = re.compile(
+    r"""\s(?:alt|title|aria-label|aria-labelledby)\s*=\s*(?:"\s*[^"\s]|'\s*[^'\s]|[^"'\s>])""", re.IGNORECASE
+)
+
+
+def name_picture_links(html: str) -> str:
+    """Name the links around pictures without an alternative text, or screen readers read out their addresses."""
+
+    def named(match: re.Match[str]) -> str:
+        attributes, content = match.groups()
+        if "<img" not in content or NAME.search(match[0]) or unescape(strip_tags(content)).strip():
+            return match[0]
+        # An empty label would come first and win.
+        attributes = re.sub(r"""\saria-label\s*=\s*(?:"\s*"|'\s*')""", "", attributes, flags=re.IGNORECASE)
+        return format_html(
+            '<a{} aria-label="{}">{}</a>',
+            mark_safe(attributes),
+            pgettext("cast-webcomponents", "Open image"),
+            mark_safe(content),
+        )
+
+    return LINK.sub(named, html)
+
+
 def first_pictures_from_the_site(context: Context, block: Any, html: str) -> str:
     """On the page of a post, take the picture on the first screen and the posters of videos from the site itself.
 
@@ -327,7 +354,7 @@ def cast_webcomponents_block(context: Context, block: Any) -> str:
     html = (
         str(block.render_as_block(context=context.flatten())) if hasattr(block, "render_as_block") else escape(block)
     )
-    html = first_pictures_from_the_site(context, block, html)
+    html = first_pictures_from_the_site(context, block, name_picture_links(html))
     # In a list only the first entry can hold it.
     above = context.get("render_detail") or context.get("first_entry")
     seen = context.render_context.setdefault(IMAGE, [not above])

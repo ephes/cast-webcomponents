@@ -444,6 +444,11 @@ msgid "No transcript segments available."
 msgstr "Kein Transkript vorhanden."
 
 #: templatetags/cast_webcomponents.py
+msgctxt "cast-webcomponents"
+msgid "Open image"
+msgstr "Bild öffnen"
+
+#: templatetags/cast_webcomponents.py
 msgid "Categories"
 msgstr "Kategorien"
 
