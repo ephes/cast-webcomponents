@@ -58,6 +58,12 @@ preview stays on while you follow links.
 The theme sets no inline scripts and needs no `unsafe-eval`, so a
 Content-Security-Policy with `script-src 'self'` is enough.
 
+If your media files are on another host, such as a CDN, include
+`cast.picture_urls` of django-cast in your URLs. The theme then takes the
+picture a post begins with, and the posters of its videos, from the site itself:
+small copies that phones show sooner. Without these URLs, or with a django-cast
+that does not have them yet, the pictures come from the storage.
+
 ## Changing the theme in a site
 
 Put a template with the same name into your project's

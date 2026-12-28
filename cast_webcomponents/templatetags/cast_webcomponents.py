@@ -27,6 +27,11 @@ from django.utils.translation import gettext as _
 
 from ..elements import PATH, shadow_root
 
+try:
+    from cast import page_pictures
+except ImportError:  # an older django-cast: the pictures come from the storage, as before
+    page_pictures = None
+
 THEME = "webcomponents"
 
 register = template.Library()
@@ -290,6 +295,27 @@ def cast_webcomponents_headings(html: str, title: int) -> str:
     return headings_below(title, html, [])
 
 
+def first_pictures_from_the_site(context: Context, block: Any, html: str) -> str:
+    """On the page of a post, take the picture on the first screen and the posters of videos from the site itself.
+
+    django-cast has small copies of them for phones, which need no connection to
+    another host. Sites offer them with ``cast.picture_urls``. The player of an
+    episode stands above its text, so there the picture is not on the first screen.
+    """
+    kind = getattr(block, "block_type", None)
+    if page_pictures is None or not context.get("render_detail") or kind not in ("image", "video"):
+        return html
+    page, found = context["page"], context.render_context.setdefault("page_pictures", {})
+    if kind == "video":
+        if "posters" not in found:
+            found["posters"] = page_pictures.small_posters(page)
+        return page_pictures.place_pictures(html, posters=found["posters"])
+    if "phone" in found:
+        return html
+    found["phone"] = "" if cast_webcomponents_entry(page)["audio"] else page_pictures.phone_picture(page)
+    return page_pictures.place_pictures(html, phone_picture=found["phone"])
+
+
 @register.simple_tag(takes_context=True)
 def cast_webcomponents_block(context: Context, block: Any) -> str:
     """Render a block of the body; pictures below the first screen load when the reader gets near them.
@@ -301,6 +327,7 @@ def cast_webcomponents_block(context: Context, block: Any) -> str:
     html = (
         str(block.render_as_block(context=context.flatten())) if hasattr(block, "render_as_block") else escape(block)
     )
+    html = first_pictures_from_the_site(context, block, html)
     # In a list only the first entry can hold it.
     above = context.get("render_detail") or context.get("first_entry")
     seen = context.render_context.setdefault(IMAGE, [not above])

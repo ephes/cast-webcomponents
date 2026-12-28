@@ -23,6 +23,7 @@ from wagtail.models import PageViewRestriction
 
 import cast_webcomponents
 from cast_webcomponents.elements import shadow_root
+from cast_webcomponents.templatetags import cast_webcomponents as theme_tags
 
 FRAGMENT = {"HTTP_HX_REQUEST": "true", "HTTP_HX_TARGET": "paging-area"}
 
@@ -508,3 +509,63 @@ def test_late_fonts_do_not_move_the_page():
     assert files["Vordruck Label"] == files["Vordruck Label Late"]
     first_page = element(css, r":root \{.*?\n\}")
     assert "Late" not in first_page and "Vordruck Entry" in first_page
+
+
+@pytest.fixture
+def small_pictures(monkeypatch):
+    """django-cast's small pictures, written so that a test can see where they are."""
+    calls = []
+
+    def place_pictures(html, *, phone_picture="", posters=None):
+        for large, small in (posters or {}).items():
+            html = html.replace(large, small)
+        return html.replace("<source", f'<source srcset="{phone_picture}"><source', 1) if phone_picture else html
+
+    def find(name, result):
+        return lambda page: calls.append(name) or result(page)
+
+    fake = SimpleNamespace(
+        phone_picture=find("phone", lambda page: "/small/phone.webp"),
+        small_posters=find("posters", lambda page: {"/media/poster.jpg": "/small/poster.webp"}),
+        place_pictures=place_pictures,
+    )
+    monkeypatch.setattr(theme_tags, "page_pictures", fake)
+    return calls
+
+
+def block_of(kind, html):
+    return SimpleNamespace(block_type=kind, render_as_block=lambda context: mark_safe(html))
+
+
+PICTURE = '<picture><source srcset="/media/large.avif"><img src="/media/large.jpg"></picture>'
+VIDEO = '<video poster="/media/poster.jpg"></video>'
+
+
+def rendered_blocks(blocks, **context):
+    source = "{% load cast_webcomponents %}{% for b in blocks %}{% cast_webcomponents_block b %}|{% endfor %}"
+    page = SimpleNamespace(podcast_audio=context.pop("audio", None))
+    return Template(source).render(Context({"blocks": blocks, "page": page, **context})).split("|")[:-1]
+
+
+def test_first_picture_and_posters_of_a_post_are_small(small_pictures):
+    blocks = [block_of("paragraph", "<p>Hi</p>")] + [block_of("image", PICTURE), block_of("video", VIDEO)] * 2
+    _text, first, video, second, other = rendered_blocks(blocks, render_detail=True)
+    assert "/small/phone.webp" in first and 'fetchpriority="high"' in first
+    assert "/small/" not in second
+    assert "/small/poster.webp" in video and "/small/poster.webp" in other
+    assert small_pictures == ["phone", "posters"], "once for a page"
+
+
+def test_lists_and_episodes_keep_their_pictures(small_pictures):
+    blocks = [block_of("image", PICTURE), block_of("video", VIDEO)]
+    assert "/small/" not in "".join(rendered_blocks(blocks, render_detail=False, first_entry=True))
+    assert small_pictures == []
+    # The player stands above the text of an episode.
+    picture, video = rendered_blocks(blocks, render_detail=True, audio=SimpleNamespace(duration=None))
+    assert "/small/" not in picture and "/small/poster.webp" in video
+
+
+def test_pictures_without_the_module_of_django_cast(monkeypatch):
+    monkeypatch.setattr(theme_tags, "page_pictures", None)
+    picture, video = rendered_blocks([block_of("image", PICTURE), block_of("video", VIDEO)], render_detail=True)
+    assert "/media/large.avif" in picture and "/media/poster.jpg" in video
