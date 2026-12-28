@@ -15,8 +15,8 @@
               data-height="{{ image.modal.height|unlocalize }}"
             >
               <picture>
-                <source srcset="{{ image.thumbnail.srcset.avif }}" type="image/avif" sizes="calc({{ image.thumbnail.sizes }} * 1.8)">
-                <img src="{{ image.thumbnail.src.jpeg }}" srcset="{{ image.thumbnail.srcset.jpeg }}" sizes="calc({{ image.thumbnail.sizes }} * 1.8)" width="{{ image.thumbnail.width }}" height="{{ image.thumbnail.height }}" alt="{% if image.default_alt_text %}{{ image.default_alt_text }}{% else %}{% blocktranslate with number=forloop.counter %}Open image {{ number }}{% endblocktranslate %}{% endif %}" loading="lazy" decoding="async">
+                <source srcset="{{ image.thumbnail.srcset.avif }}" type="image/avif" sizes="(max-width: 450px) calc({{ image.thumbnail.sizes }} * 1.1), calc({{ image.thumbnail.sizes }} * 1.8)">
+                <img src="{{ image.thumbnail.src.jpeg }}" srcset="{{ image.thumbnail.srcset.jpeg }}" sizes="(max-width: 450px) calc({{ image.thumbnail.sizes }} * 1.1), calc({{ image.thumbnail.sizes }} * 1.8)" width="{{ image.thumbnail.width }}" height="{{ image.thumbnail.height }}" alt="{% if image.default_alt_text %}{{ image.default_alt_text }}{% else %}{% blocktranslate with number=forloop.counter %}Open image {{ number }}{% endblocktranslate %}{% endif %}" loading="lazy" decoding="async">
               </picture>
             </a>
             {% if entry.caption %}<figcaption>{{ entry.caption }}</figcaption>{% endif %}

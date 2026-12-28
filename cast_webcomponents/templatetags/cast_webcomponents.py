@@ -238,6 +238,10 @@ def cast_webcomponents_terms(page: Any) -> list[dict[str, str]]:
 
 
 IMAGE = re.compile(r"<img\b(?![^>]*\bloading=)")
+# The width django-cast gives for pictures on phones. The text of this theme is narrower: the window less
+# 3.1rem. Three quarters of that are given, because browsers take the next larger file: at 2 or 3 pixels
+# per point nobody sees the difference, and the first picture is there much sooner.
+PHONE_WIDTH = re.compile(r'(?<= sizes="\(max-width: 600px\) )(\d+px)(?=,)')
 FONTS = {
     "italic": re.compile(r"<(?:i|em|cite|blockquote)(?:\s[^>]*)?>", re.IGNORECASE),
     "bold": re.compile(r"<(?:b|strong)(?:\s[^>]*)?>", re.IGNORECASE),
@@ -310,6 +314,7 @@ def cast_webcomponents_block(context: Context, block: Any) -> str:
     html = cast_webcomponents_fonts(html)
     # A listing that scrolls sideways has to be reachable with the keyboard.
     html = html.replace('<div class="highlight">', '<div class="highlight" tabindex="0">')
+    html = PHONE_WIDTH.sub(r"min(\1, calc(75vw - 2.3rem))", html)
     return mark_safe(IMAGE.sub(attributes, html))
 
 

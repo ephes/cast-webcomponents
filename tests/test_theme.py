@@ -274,6 +274,12 @@ def test_first_picture_comes_first_and_the_others_wait(client, written_post):
     assert html.count('fetchpriority="high"') == 1
 
 
+def test_phones_get_pictures_of_their_size(client, written_post):
+    html = page_of(client.get(written_post.url))
+    assert re.search(r' sizes="\(max-width: 600px\) min\(\d+px, calc\(75vw - 2\.3rem\)\), \d+px"', html)
+    assert not re.search(r' sizes="\(max-width: 600px\) \d+px', html)
+
+
 def test_gallery_links_to_the_pictures(client, written_post):
     html = page_of(client.get(written_post.url))
     gallery = element(html, r"<cast-gallery>.*?</cast-gallery>")
