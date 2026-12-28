@@ -1,0 +1,41 @@
+{% extends "./base.html" %}
+{% load i18n l10n cast_htmx %}
+
+{% block sheet %}transcript{% endblock sheet %}
+{% block title %}{% if episode %}{% blocktranslate with title=episode.title %}Transcript: {{ title }}{% endblocktranslate %}{% else %}{% translate "Transcript" %}{% endif %}{% endblock title %}
+
+{% block content %}
+  <article class="transcript">
+    <header class="head">
+      <div class="field field--title">
+        <span class="label">{% translate "Transcript" %}</span>
+        <h1>{% if episode %}{{ episode.title }}{% else %}{% translate "Transcript" %}{% endif %}</h1>
+      </div>
+      {% if episode %}
+        <div class="field field--date">
+          <span class="label">{% translate "Published" %}</span>
+          <time class="stamp" datetime="{{ episode.visible_date|date:'c' }}"><b>{{ episode.visible_date|date:"j" }}</b> <span>{{ episode.visible_date|date:"M" }}</span> <span>{{ episode.visible_date|date:"Y" }}</span></time>
+        </div>
+        <div class="field field--back"><a href="{{ episode_url|default:episode.url }}">{% translate "Back to episode" %}</a></div>
+      {% endif %}
+    </header>
+    {% cast_htmx_turns transcript as turns %}
+    {% if turns %}
+      {% localize off %}
+      <ol class="turns"{% if episode.podcast_audio_id %} data-for-audio="{{ episode.podcast_audio_id }}"{% endif %}>
+        {% for turn in turns %}
+          <li class="turn{% if turn.same_speaker %} turn--same{% endif %}">
+            <p class="turn-head">
+              {% if turn.speaker %}<b{% if turn.same_speaker %} class="visually-hidden"{% endif %}>{{ turn.speaker }}</b>{% endif %}
+              {% if turn.clock %}<a href="{% if episode %}{{ episode_url|default:episode.url }}{% endif %}?t={{ turn.seconds }}" data-seek-to="{{ turn.seconds }}">{{ turn.clock }}</a>{% endif %}
+            </p>
+            <p>{{ turn.text }}</p>
+          </li>
+        {% endfor %}
+      </ol>
+      {% endlocalize %}
+    {% else %}
+      <p class="empty">{% translate "No transcript segments available." %}</p>
+    {% endif %}
+  </article>
+{% endblock content %}

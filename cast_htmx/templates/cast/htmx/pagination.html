@@ -1,0 +1,18 @@
+{% load i18n %}
+{% if is_paginated %}
+  <nav class="paging" data-hx-target="#paging-area" data-hx-select="unset" data-hx-select-oob="unset" data-hx-swap="innerHTML show:#paging-area:top" aria-label="{% translate 'Pages' %}">
+    {% if has_previous %}<a class="paging-step" rel="prev" href="?page={{ previous_page_number }}{{ parameters }}">{% translate "Previous" %}</a>{% endif %}
+    <ol>
+      {% for number in page_range %}
+        {% if number == ellipsis %}
+          <li><span aria-hidden="true">{{ number }}</span></li>
+        {% elif number == page_number %}
+          <li><span aria-current="page">{{ number }}</span></li>
+        {% else %}
+          <li><a href="?page={{ number }}{{ parameters }}" aria-label="{% blocktranslate %}Page {{ number }}{% endblocktranslate %}">{{ number }}</a></li>
+        {% endif %}
+      {% endfor %}
+    </ol>
+    {% if has_next %}<a class="paging-step" rel="next" href="?page={{ next_page_number }}{{ parameters }}">{% translate "Next" %}</a>{% endif %}
+  </nav>
+{% endif %}

@@ -1,0 +1,1 @@
+(function(){var d=document.documentElement,t;d.setAttribute("data-js","");try{t=localStorage.getItem("cast-theme")}catch(e){}if(t==="dark"||t==="light")d.setAttribute("data-theme",t)})()

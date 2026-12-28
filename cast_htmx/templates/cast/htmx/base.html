@@ -1,0 +1,119 @@
+{% load i18n static wagtailcore_tags cast_extras cast_htmx %}
+{% get_current_language as LANGUAGE_CODE %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ page.seo_title|default:page.title }}{% endblock title %}</title>
+    {% block meta %}
+      {% block description %}
+        {% cast_htmx_description as description %}
+        {% if description %}<meta name="description" content="{{ description }}">{% endif %}
+      {% endblock description %}
+      {% if blog.author_name %}<meta name="author" content="{{ blog.author_name }}">{% endif %}
+      {% if blog.noindex %}<meta name="robots" content="noindex, nofollow">{% endif %}
+    {% endblock meta %}
+    <meta name="color-scheme" content="light dark">
+    <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "historyRestoreAsHxRequest": false, "scrollBehavior": "instant", "scrollIntoViewOnBoost": false}'>
+    {# Small and blocking on purpose: it applies the saved appearance before the first paint. #}
+    <script src="{% static 'cast_htmx/head.js' %}"></script>
+    {% block css %}
+      <link rel="preload" href="{% static 'cast_htmx/fonts/vordruck-entry.woff2' %}" as="font" type="font/woff2" crossorigin>
+      <link rel="preload" href="{% static 'cast_htmx/fonts/vordruck-label.woff2' %}" as="font" type="font/woff2" crossorigin>
+      <link rel="stylesheet" href="{% static 'cast_htmx/theme.css' %}">
+    {% endblock css %}
+    {% block icon %}<link rel="icon" href="{% static 'cast_htmx/icon.svg' %}" type="image/svg+xml">{% endblock icon %}
+    <script defer src="{% static 'cast_htmx/htmx-2.0.11.min.js' %}"></script>
+    <script defer src="{% static 'cast_htmx/theme.js' %}"></script>
+    {% block headerscript %}{% endblock headerscript %}
+    {% block additionalheaders %}{% cast_feed_alternates %}{% endblock additionalheaders %}
+  </head>
+  {# Links and forms fetch the next page and swap only its sheet, so the player in the dock keeps running. #}
+  {# A page without a sheet (another theme, a file) is opened the ordinary way, see theme.js. #}
+  <body
+    data-hx-boost="{% if request.is_preview %}false{% else %}true{% endif %}"
+    data-hx-target="#content"
+    data-hx-select=".sheet"
+    data-hx-select-oob="#masthead"
+    data-hx-swap="innerHTML"
+  >
+    <a class="skip-link" href="#main" data-hx-boost="false">{% translate "Skip to content" %}</a>
+    {% block bodystart %}{% endblock bodystart %}
+    <header id="masthead" class="masthead">
+      <nav class="site-nav" aria-label="{% translate 'Site' %}">
+        {% block navigation %}
+          <ul class="site-links">
+            {% block nav_links %}
+              {% url 'home' as home_url %}
+              {% if not home_url and request %}
+                {% wagtail_site as home_site %}
+                {% pageurl home_site.root_page fallback="/" as home_url %}
+              {% endif %}
+              <li><a href="{{ home_url|default:'/' }}"{% if request.path == home_url %} aria-current="page"{% endif %}>{% translate "Home" %}</a></li>
+              {% for link, text in root_nav_links %}
+                <li><a href="{{ link }}"{% if request.path == link %} aria-current="page"{% endif %}>{{ text }}</a></li>
+              {% endfor %}
+            {% endblock nav_links %}
+          </ul>
+        {% endblock navigation %}
+      </nav>
+      <div class="masthead-tools">
+        <details class="menu menu--appearance">
+          <summary>{% translate "Appearance" %}</summary>
+          <fieldset class="menu-panel">
+            <legend>{% translate "Appearance" %}</legend>
+            <label class="tick"><input type="radio" name="appearance" value="auto" checked> {% translate "System" %}</label>
+            <label class="tick"><input type="radio" name="appearance" value="light"> {% translate "Light" %}</label>
+            <label class="tick"><input type="radio" name="appearance" value="dark"> {% translate "Dark" %}</label>
+          </fieldset>
+        </details>
+        {% if has_selectable_themes %}
+          {% url "cast:select-theme" as theme_url %}
+          {# The choices are loaded when the menu opens. The form in them needs a CSRF token, #}
+          {# and a page without one can be cached. ?theme= asks for the menu of this theme, #}
+          {# also where the site itself uses another one. #}
+          <details class="menu menu--theme">
+            <summary>{% translate "Theme" context "look of the site" %}</summary>
+            <div
+              class="menu-panel"
+              data-hx-get="{{ theme_url }}?theme=htmx"
+              data-hx-trigger="toggle once from:closest details"
+              data-hx-target="this"
+              data-hx-swap="innerHTML"
+              data-hx-select="unset"
+              data-hx-select-oob="unset"
+              data-hx-push-url="false"
+            >
+              <a href="{{ theme_url }}?theme=htmx" data-hx-boost="false">{% translate "Select Theme" context "look of the site" %}</a>
+            </div>
+          </details>
+        {% endif %}
+      </div>
+    </header>
+    <div id="content" data-hx-history-elt>
+      <div class="sheet sheet--{% block sheet %}plain{% endblock sheet %}" lang="{{ LANGUAGE_CODE }}">
+        <main id="main">
+          {% block messages %}
+            {% for message in messages %}
+              <p class="notice{% if message.tags %} notice--{{ message.tags }}{% endif %}" role="status">{{ message }}</p>
+            {% endfor %}
+          {% endblock messages %}
+          {% block before_main %}{% endblock before_main %}
+          {% block content %}{% endblock content %}
+        </main>
+      </div>
+    </div>
+    <footer class="site-foot">
+      {% block footer %}
+        {% block footer_links %}{% endblock footer_links %}
+      {% endblock footer %}
+    </footer>
+    {% include "./_dock.html" %}
+    <dialog id="lightbox" class="lightbox" aria-label="{% translate 'Image gallery' %}"></dialog>
+    {% block modal %}{% endblock modal %}
+    {% block javascript %}
+      {% block template_script %}{% endblock template_script %}
+    {% endblock javascript %}
+  </body>
+</html>

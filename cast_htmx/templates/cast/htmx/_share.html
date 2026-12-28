@@ -1,0 +1,16 @@
+{% load i18n %}
+{% with share_url=absolute_page_url|urlencode:'' share_title=page.seo_title|default:page.title %}
+  <aside class="closing">
+    <div class="field field--share">
+      <span class="label">{% translate "Share" %}</span>
+      <ul class="links">
+        <li><a href="https://share.joinmastodon.org/#text={{ share_title|urlencode:'' }}%20{{ share_url }}" rel="noopener nofollow">Mastodon</a></li>
+        <li><a href="https://www.linkedin.com/sharing/share-offsite/?url={{ share_url }}" rel="noopener nofollow">LinkedIn</a></li>
+        <li><a href="mailto:?subject={{ share_title|urlencode:'' }}&amp;body={{ share_url }}">{% translate "E-mail" %}</a></li>
+        <li class="needs-js"><button type="button" class="link" data-copy="{{ absolute_page_url }}" data-label-copied="{% translate 'Copied' %}" data-label-failed="{% translate 'Could not copy' %}">{% translate "Copy link" %}</button></li>
+        <li><button type="button" class="link" data-share="{{ absolute_page_url }}" data-title="{{ share_title }}" hidden>{% translate "Share …" %}</button></li>
+      </ul>
+    </div>
+    <div class="field field--back"><a href="{{ blog_url }}">{% blocktranslate with title=blog.title %}Back to {{ title }}{% endblocktranslate %}</a></div>
+  </aside>
+{% endwith %}

@@ -1,0 +1,18 @@
+{% extends "./base.html" %}
+{% load i18n cast_htmx %}
+
+{% block sheet %}post{% endblock sheet %}
+{% block title %}{{ page.seo_title|default:page.title }}{% endblock title %}
+
+{% block meta %}
+  {{ block.super }}
+  <link rel="canonical" href="{{ absolute_page_url }}">
+  {% block social_meta %}{% include "cast/includes/post_social_meta.html" %}{% endblock social_meta %}
+{% endblock meta %}
+
+{% block content %}
+  {% include "./post_body.html" with render_detail=True %}
+  {% block after_post %}{% endblock after_post %}
+  {% if comments_are_enabled %}{% include "./_comments.html" %}{% endif %}
+  {% include "./_share.html" %}
+{% endblock content %}

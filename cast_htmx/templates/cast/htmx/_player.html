@@ -1,0 +1,41 @@
+{% load i18n l10n cast_htmx %}
+{% localize off %}
+{% if player and render_detail %}
+  <section class="player" aria-label="{% translate 'Audio player' %}" {% include "./_player_data.html" %}>
+    <div class="player-controls needs-js">
+      <button type="button" class="play" data-act="toggle" data-label-play="{% translate 'Play' %}" data-label-pause="{% translate 'Pause' %}" aria-label="{% translate 'Play' %}"></button>
+      <div class="track">
+        <span data-time>0:00</span>
+        <input type="range" data-seek min="0" max="{{ player.seconds|default:1 }}" step="1" value="0" aria-label="{% translate 'Position' %}" autocomplete="off">
+        <span data-duration>{{ player.duration }}</span>
+      </div>
+      <button type="button" class="skip" data-act="back" aria-label="{% translate 'Back 15 seconds' %}">−15</button>
+      <button type="button" class="skip" data-act="forward" aria-label="{% translate 'Forward 30 seconds' %}">+30</button>
+      {% include "./_rate.html" %}
+      <p class="player-error" data-player-error role="alert" hidden>{% translate "The audio could not be loaded. Press play to try again." %}</p>
+    </div>
+    <noscript>
+      <audio controls preload="none">{% for source in player.sources %}<source src="{{ source.src }}" type="{{ source.type }}">{% endfor %}</audio>
+    </noscript>
+    <div class="downloads">
+      <span class="label">{% translate "Download" %}</span>
+      <ul class="links">{% for source in player.sources %}<li><a href="{{ source.src }}" download data-hx-boost="false">{{ source.src|cast_htmx_suffix }}</a></li>{% endfor %}</ul>
+    </div>
+  </section>
+  {% if player.chapters %}
+    <details class="field chapters" data-chapters="{{ player.id }}" data-for-audio="{{ player.id }}">
+      <summary><span class="label">{% translate "Chapters" %}</span> <span class="value">{{ player.chapters|length }}</span></summary>
+      <ol>
+        {% for chapter in player.chapters %}<li><a href="?t={{ chapter.seconds }}" data-seek-to="{{ chapter.start|unlocalize }}"><time>{{ chapter.clock }}</time> <span>{{ chapter.title }}</span></a></li>{% endfor %}
+      </ol>
+    </details>
+  {% endif %}
+{% elif player %}
+  <div class="player player--row" {% include "./_player_data.html" %}>
+    <button type="button" class="play needs-js" data-act="toggle" data-label-play="{% blocktranslate with title=player.title %}Play {{ title }}{% endblocktranslate %}" data-label-pause="{% blocktranslate with title=player.title %}Pause {{ title }}{% endblocktranslate %}" aria-label="{% blocktranslate with title=player.title %}Play {{ title }}{% endblocktranslate %}"></button>
+    <span class="player-row-text needs-js" aria-hidden="true">{% translate "Listen" %}</span>
+    <p class="player-error" data-player-error role="alert" hidden>{% translate "The audio could not be loaded. Press play to try again." %}</p>
+    <noscript><audio controls preload="none">{% for source in player.sources %}<source src="{{ source.src }}" type="{{ source.type }}">{% endfor %}</audio></noscript>
+  </div>
+{% endif %}
+{% endlocalize %}

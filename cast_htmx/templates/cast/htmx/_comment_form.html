@@ -1,0 +1,33 @@
+{% load i18n comments cast_htmx %}
+{% get_comment_form for page as form %}
+<form
+  id="comment-form"
+  class="comment-form"
+  action="{% comment_form_target %}"
+  method="post"
+  data-hx-post="{% comment_form_target %}"
+  data-hx-target="#comments"
+  data-hx-select="#comments"
+  data-hx-select-oob="unset"
+  data-hx-swap="outerHTML"
+  data-hx-push-url="false"
+  data-hx-disabled-elt="find button[type=submit]"
+>
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{% cast_htmx_comment_next %}">
+  <h3 class="label">{% translate "Write a comment" %}</h3>
+  <p class="reply-note" data-reply-note hidden>{% translate "Reply to" %} <b data-reply-name></b> <button type="button" class="link" data-reply-cancel>{% translate "Cancel" %}</button></p>
+  <div class="comment-fields">
+    {% for field in form %}
+      {% if field.is_hidden %}
+        {{ field }}
+      {% elif field.name == "honeypot" %}
+        <p hidden><label for="{{ field.id_for_label }}">{{ field.label }}</label> {{ field }}</p>
+      {% else %}
+        <p class="field field--{{ field.name }}"><label class="label" for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <small>{% translate "optional" %}</small>{% endif %}</label> {{ field }}</p>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <p class="notice notice--error" data-form-errors role="alert" hidden data-label-limit="{% translate 'Too many comments from your connection. Please try again later.' %}" data-label-failed="{% translate 'The comment could not be sent. Please try again.' %}"></p>
+  <button type="submit">{% translate "Send comment" %}</button>
+</form>

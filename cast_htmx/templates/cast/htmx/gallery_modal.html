@@ -1,0 +1,16 @@
+{% load i18n %}
+{% url 'cast:gallery-modal' template_base_dir=template_base_dir as modal_url %}
+<figure class="lightbox-image" data-gallery-id="{{ block_id }}" data-gallery-index="{{ current_image.gallery_index }}">
+  <a href="{{ current_image.modal.src.jpeg }}" data-hx-boost="false">
+    <picture>
+      <source srcset="{{ current_image.modal.srcset.avif }}" sizes="100vw" type="image/avif">
+      <img src="{{ current_image.modal.src.jpeg }}" srcset="{{ current_image.modal.srcset.jpeg }}" sizes="100vw" width="{{ current_image.modal.width }}" height="{{ current_image.modal.height }}" alt="{{ current_image.default_alt_text }}">
+    </picture>
+  </a>
+  <figcaption data-caption hidden></figcaption>
+</figure>
+<div class="lightbox-controls">
+  <button type="button" data-step="previous"{% if prev_image %} data-hx-get="{{ modal_url }}?image_pks={{ image_pks }}&amp;current_image_index={{ prev_image.gallery_index }}&amp;block_id={{ block_id }}&amp;gallery_token={{ gallery_token|urlencode }}" data-hx-target="#lightbox" data-hx-swap="innerHTML" data-hx-select="unset" data-hx-select-oob="unset"{% else %} disabled{% endif %}>{% translate "Previous" %}</button>
+  <button type="button" data-step="next"{% if next_image %} data-hx-get="{{ modal_url }}?image_pks={{ image_pks }}&amp;current_image_index={{ next_image.gallery_index }}&amp;block_id={{ block_id }}&amp;gallery_token={{ gallery_token|urlencode }}" data-hx-target="#lightbox" data-hx-swap="innerHTML" data-hx-select="unset" data-hx-select-oob="unset"{% else %} disabled{% endif %}>{% translate "Next" %}</button>
+  <button type="button" data-close>{% translate "Close" %}</button>
+</div>

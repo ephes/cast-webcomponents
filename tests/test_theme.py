@@ -1,0 +1,401 @@
+"""The pages of the theme as Django delivers them."""
+
+import json
+import re
+from html import unescape
+from types import SimpleNamespace
+
+import pytest
+from cast import devdata
+from cast.models import ChapterMark, Episode, NewsletterSettings
+from cast.models.theme import get_required_template_names, get_template_base_dir_choices
+from django.template import Context, Template, engines
+from django.template.loader import get_template, render_to_string
+from django.urls import reverse
+from django.utils import translation
+from django.utils.safestring import mark_safe
+from django_comments import get_model as get_comment_model
+from wagtail.models import PageViewRestriction
+
+FRAGMENT = {"HTTP_HX_REQUEST": "true", "HTTP_HX_TARGET": "paging-area"}
+
+
+def page_of(response, status=200) -> str:
+    assert response.status_code == status
+    html = response.content.decode()
+    # theme.js recognises a page of this theme by its sheet, and htmx swaps exactly one.
+    assert len(re.findall(r'<div class="sheet sheet--\w+"', html)) == 1
+    assert html.count("<h1") == 1
+    assert html.count('id="content"') == html.count('id="masthead"') == html.count('id="dock"') == 1
+    return html
+
+
+def element(html: str, pattern: str) -> str:
+    match = re.search(pattern, html, re.DOTALL)
+    assert match is not None, pattern
+    return match[0]
+
+
+def test_theme_is_discovered():
+    assert "htmx" in dict(get_template_base_dir_choices())
+
+
+@pytest.mark.parametrize("name", get_required_template_names())
+def test_required_templates_exist(name):
+    assert get_template(f"cast/htmx/{name}").origin.name.endswith(f"cast_htmx/templates/cast/htmx/{name}")
+
+
+@pytest.mark.parametrize("code", ["400", "403", "403_csrf", "404", "500"])
+def test_error_pages_render_without_a_context(code):
+    html = render_to_string(f"cast/htmx/{code}.html")
+    assert '<div class="sheet sheet--error"' in html
+    assert re.findall(r'<meta name="robots"[^>]*>', html) == ['<meta name="robots" content="noindex, nofollow">']
+
+
+# List
+
+
+def test_list_page(client, podcast):
+    blog, episode, audio = podcast
+    html = page_of(client.get(blog.url))
+    assert "sheet--list" in html
+    assert f'<h2><a href="{episode.url}">' in html
+    row = element(html, r'<div class="player player--row".*?</div>')
+    assert f'data-audio="{audio.pk}"' in row
+    sources = json.loads(unescape(re.search(r'data-sources="([^"]*)"', row)[1]))
+    assert sources[0]["type"] == "audio/mpeg"
+    # Without a script the browser's own player takes over.
+    assert "<audio controls" in element(row, r"<noscript>.*?</noscript>")
+    # The audio block in the body does not repeat the episode's player.
+    assert html.count(f'data-audio="{audio.pk}"') == 1
+    assert '<meta name="description" content="About the show">' in html
+    # A page without a CSRF token can be cached.
+    assert "csrfmiddlewaretoken" not in html
+
+
+def test_only_requests_for_the_list_get_the_fragment(client, podcast):
+    blog, _episode, _audio = podcast
+    fragment = client.get(blog.url, **FRAGMENT).content.decode()
+    assert "<html" not in fragment and 'class="entries"' in fragment
+    assert 'id="facets"' in fragment and 'data-hx-swap-oob="true"' in fragment
+    # Paging changes no filter.
+    assert 'id="facets"' not in client.get(blog.url, {"page": 1}, **FRAGMENT).content.decode()
+    # Moving between pages asks for the whole page and cuts the sheet out of it.
+    page_of(client.get(blog.url, HTTP_HX_REQUEST="true", HTTP_HX_BOOSTED="true", HTTP_HX_TARGET="content"))
+
+
+def test_search_and_filters_work_as_links_and_as_a_form(client, podcast):
+    blog, episode, _audio = podcast
+    episode.tags.add("Sound")
+    episode.save()
+    html = page_of(client.get(blog.url))
+    assert '<a class="tick" href="?tag_facets=sound">Sound <small>1</small></a>' in html
+
+    html = page_of(client.get(blog.url, {"tag_facets": "sound", "o": "visible_date"}))
+    # The next search keeps the filters.
+    assert '<input type="hidden" name="tag_facets" value="sound">' in html
+    assert '<input type="hidden" name="o" value="visible_date">' in html
+    # The active choice removes itself.
+    assert '<a class="tick" href="?o=visible_date" aria-current="true">Sound' in html
+    assert 'class="reset"' in html
+
+    html = page_of(client.get(blog.url, {"search": "nothing-has-this-word"}))
+    assert "No entries match" in html
+    assert 'value="nothing-has-this-word"' in html
+
+
+def test_filter_stays_when_the_search_finds_nothing_under_it(client, podcast):
+    blog, episode, _audio = podcast
+    episode.tags.add("Sound")
+    episode.save()
+    html = page_of(client.get(blog.url, {"tag_facets": "sound", "search": "nothing-has-this-word"}))
+    assert '<input type="hidden" name="tag_facets" value="sound">' in html
+    assert (
+        '<a class="tick" href="?search=nothing-has-this-word" aria-current="true">sound <small>0</small></a>' in html
+    )
+
+
+def test_search_keeps_the_preview_of_the_theme(client, podcast):
+    blog, _episode, _audio = podcast
+    assert '<input type="hidden" name="theme" value="htmx">' in page_of(client.get(blog.url, {"theme": "htmx"}))
+
+
+@pytest.mark.parametrize(
+    ("body", "detail", "levels"),
+    [
+        ("<h3>A</h3><h3>B</h3><h4>C</h4><h3>D</h3>", True, "2232"),
+        ("<h2>A</h2><h4>B</h4><h2>C</h2>", True, "232"),
+        ("<h2>A</h2><h3>B</h3>", False, "34"),
+    ],
+)
+def test_headings_of_a_body_do_not_skip_a_level(body, detail, levels):
+    block = SimpleNamespace(render_as_block=lambda context: mark_safe(body))
+    template = Template("{% load cast_htmx %}{% cast_htmx_block block %}")
+    html = template.render(Context({"block": block, "render_detail": detail}))
+    assert "".join(re.findall(r"<h(\d)", html)) == levels
+    assert re.findall(r"<h(\d)", html) == re.findall(r"</h(\d)", html)
+
+
+def test_only_the_first_picture_of_the_list_comes_first(client, podcast):
+    blog, _episode, _audio = podcast
+    body = json.dumps(devdata.add_image_to_body(body=devdata.create_python_body()))
+    for number in range(2, 5):
+        devdata.create_post(blog=blog, body=body, num=number)
+    html = page_of(client.get(blog.url))
+    images = re.findall(r"<img\b[^>]*>", html)
+    assert len(images) == 3
+    assert [("fetchpriority" in image, "loading" in image) for image in images] == [(True, False)] + [
+        (False, True)
+    ] * 2
+
+
+def test_paging_keeps_the_filters(client, podcast, settings):
+    settings.POST_LIST_PAGINATION = settings.CAST_POST_LIST_PAGINATION = 2
+    blog, episode, _audio = podcast
+    for number in range(2, 14):
+        devdata.create_post(blog=blog, num=number)
+    html = page_of(client.get(blog.url, {"o": "visible_date"}))
+    paging = element(html, r'<nav class="paging".*?</nav>')
+    assert 'rel="next" href="?page=2&amp;o=visible_date"' in paging
+    assert 'rel="prev"' not in paging
+    assert '<span aria-current="page">1</span>' in paging
+
+
+@pytest.mark.parametrize("inherited", [True, False])
+def test_restricted_podcast_shows_no_subscription_links(client, podcast, settings, inherited):
+    settings.CAST_FOLLOW_LINKS = {"apple_podcasts": "https://podcasts.apple.com/us/podcast/demo/id1234"}
+    blog, _episode, _audio = podcast
+    assert "field--subscribe" in page_of(client.get(blog.url))
+    page = blog.get_parent() if inherited else blog
+    PageViewRestriction.objects.create(page=page, restriction_type=PageViewRestriction.LOGIN)
+    client.force_login(blog.owner)
+    html = page_of(client.get(blog.url))
+    assert "field--subscribe" not in html
+    assert "application/rss+xml" not in html
+
+
+# Posts and episodes
+
+
+def test_episode_page(client, podcast):
+    _blog, episode, audio = podcast
+    html = page_of(client.get(episode.url))
+    assert "sheet--episode" in html
+    assert html.count('<section class="player"') == 1
+    assert f'data-audio="{audio.pk}"' in html
+    chapters = element(html, r'<details class="field chapters".*?</details>')
+    assert '<a href="?t=10" data-seek-to="10">' in chapters
+    transcript = element(html, r'<details class="field transcript-field">.*?</details>')
+    assert f'<a href="http://testserver{episode.get_transcript_url()}">' in transcript
+    assert re.findall(r"<span>(\w+) <small>Host</small></span>", html) == ["Mara", "Tobias"]
+    assert '"PodcastEpisode"' in html
+    assert html.count('rel="canonical"') == 1
+
+
+def test_chapters_start_at_machine_readable_times_in_german(client, podcast):
+    _blog, episode, audio = podcast
+    ChapterMark.objects.create(audio=audio, start="00:20:34.5", title="Third chapter")
+    with translation.override("de"):
+        html = page_of(client.get(episode.url))
+    assert '<a href="?t=1234" data-seek-to="1234.5"><time>20:34</time>' in html
+
+
+def test_player_links_to_the_episode_and_saves_files(client, podcast):
+    _blog, episode, _audio = podcast
+    html = page_of(client.get(episode.url))
+    assert re.search(r'data-url="[^"]*' + re.escape(episode.url.split("//")[-1].split("/", 1)[-1]), html)
+    assert 'download data-hx-boost="false">MP3</a>' in html
+
+
+def test_first_picture_comes_first_and_the_others_wait(client, written_post):
+    html = page_of(client.get(written_post.url))
+    images = re.findall(r"<img\b[^>]*>", html)
+    assert len(images) >= 2
+    assert 'fetchpriority="high"' in images[0] and "loading=" not in images[0]
+    assert all('loading="lazy"' in image for image in images[1:])
+    assert html.count('fetchpriority="high"') == 1
+
+
+def test_gallery_opens_in_the_lightbox_and_works_without_a_script(client, written_post):
+    html = page_of(client.get(written_post.url))
+    link = element(html, r"<a\s[^>]*data-gallery=[^>]*>")
+    assert re.search(r'href="/media/[^"]+\.(jpg|jpeg|png)"', link)
+    modal = client.get(unescape(re.search(r'data-hx-get="([^"]+)"', link)[1]), HTTP_HX_REQUEST="true")
+    assert modal.status_code == 200
+    html = modal.content.decode()
+    assert "<html" not in html
+    assert 'data-gallery-index="0"' in html
+    assert re.search(r'data-step="previous"\s+disabled', html)
+    assert "data-close" in html
+
+
+def test_transcript_page_merges_segments_into_turns(client, podcast):
+    _blog, episode, audio = podcast
+    html = page_of(client.get(episode.get_transcript_url(), {"theme": "htmx"}))
+    turns = element(html, r'<ol class="turns".*?</ol>')
+    assert f'data-for-audio="{audio.pk}"' in turns
+    assert turns.count('<li class="turn') == 2
+    assert "<p>Hello. Welcome.</p>" in turns
+    assert re.search(r'\?t=5" data-seek-to="5">0:05</a>', turns)
+
+
+def test_feed_has_the_content_without_the_theme(client, podcast):
+    blog, _episode, _audio = podcast
+    url = reverse("cast:podcast_feed_rss", kwargs={"slug": blog.slug, "audio_format": "mp3"})
+    feed = client.get(url).content.decode()
+    assert "<enclosure" in feed
+    for part in ("data-audio", "stamp", "data-hx-", "<noscript"):
+        assert part not in feed
+
+
+def test_preview_shows_the_draft_and_stays_on_it(podcast):
+    _blog, episode, _audio = podcast
+    episode.title = "Unsaved title"
+    response = episode.make_preview_request()
+    response.render()
+    html = page_of(response)
+    assert "<h1>Unsaved title</h1>" in html
+    assert 'data-hx-boost="false"' in element(html, r"<body[^>]*>")
+
+
+@pytest.mark.parametrize("with_audio", [True, False])
+def test_preview_of_a_never_saved_episode(podcast, with_audio):
+    blog, episode, audio = podcast
+    # As Wagtail's "preview on create" does: an unsaved page placed below its parent.
+    draft = Episode(
+        title="Brand new",
+        slug="brand-new",
+        owner=episode.owner,
+        podcast_audio=audio if with_audio else None,
+        body=json.dumps(devdata.create_python_body()),
+    )
+    draft.depth = blog.depth + 1
+    draft.path = blog.get_last_child()._inc_path()
+    response = draft.make_preview_request()
+    response.render()
+    html = page_of(response)
+    assert "<h1>Brand new</h1>" in html
+    assert (f'data-audio="{audio.pk}"' in html) is with_audio
+
+
+# Comments
+
+
+def comment_data(html: str, **changes) -> dict[str, str]:
+    form = element(html, r'<form\s+id="comment-form".*?</form>')
+    data = dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', form))
+    return {**data, "name": "Priya", "comment": "Good episode.", **changes}
+
+
+def test_comment_without_a_script(client, podcast):
+    _blog, episode, _audio = podcast
+    html = page_of(client.get(episode.url))
+    assert "No comments yet." in html
+    action = re.search(r'id="comment-form"[^>]*?action="([^"]+)"', html, re.DOTALL)[1]
+    response = client.post(action, comment_data(html))
+    comment = get_comment_model().objects.get()
+    assert response.status_code == 302
+    assert response["Location"] == f"{episode.url}?c={comment.pk}"
+    html = page_of(client.get(response["Location"]))
+    assert f'<li id="c{comment.pk}"' in html and "Good episode." in html
+    # The next comment does not carry the notices of this one.
+    assert f'name="next" value="{episode.url}"' in html
+
+    client.post(action, comment_data(html, parent=str(comment.pk), comment="Agreed."))
+    html = page_of(client.get(episode.url))
+    assert "comment--depth-1" in html
+
+
+def test_closed_comments_have_no_buttons(client, podcast, monkeypatch):
+    _blog, episode, _audio = podcast
+    html = page_of(client.get(episode.url))
+    client.post(re.search(r'id="comment-form"[^>]*?action="([^"]+)"', html, re.DOTALL)[1], comment_data(html))
+    assert "data-reply=" in page_of(client.get(episode.url))
+    monkeypatch.setattr("cast.comments.templatetags.fluent_comments_tags.comments_are_open", lambda page: False)
+    html = page_of(client.get(episode.url))
+    assert "Good episode." in html and "Comments are closed." in html
+    assert "data-reply=" not in html and "comment-form" not in html
+
+
+def test_held_comment_is_announced(client, podcast):
+    _blog, episode, _audio = podcast
+    assert "once it is approved" in page_of(client.get(episode.url, {"c": "5", "awaiting_approval": "1"}))
+    assert "once it is approved" not in page_of(client.get(episode.url))
+
+
+# Subscribe page and newsletter
+
+
+def test_subscribe_page(client, podcast, settings):
+    settings.CAST_FOLLOW_LINKS = {
+        "apple_podcasts": "https://podcasts.apple.com/us/podcast/demo/id1234",
+        "mastodon": "https://social.example/@show",
+        "github": "javascript:alert(1)",
+    }
+    blog, _episode, _audio = podcast
+    html = page_of(client.get(reverse("cast:feed_detail", kwargs={"slug": blog.slug}), {"theme": "htmx"}))
+    assert "https://overcast.fm/itunes1234" in html
+    assert 'href="https://social.example/@show" rel="me noopener"' in html
+    assert "javascript:" not in html
+    rows = re.findall(r'<th scope="row">(\w+)</th>', html)
+    assert rows == ["MP3"]  # the only format every episode has
+    assert "field--newsletter" not in html
+
+
+def test_newsletter(client, podcast):
+    blog, _episode, _audio = podcast
+    newsletter = NewsletterSettings.for_site(blog.get_site())
+    newsletter.enabled = True
+    newsletter.save()
+    html = page_of(client.get(reverse("cast:feed_detail", kwargs={"slug": blog.slug}), {"theme": "htmx"}))
+    assert "cast-newsletter-form" in element(html, r'<section class="field field--newsletter".*?</section>')
+
+    response = client.get(reverse("cast:newsletter-subscribe", kwargs={"slug": blog.slug}))
+    html = page_of(response)
+    assert "cast/htmx/newsletter/base.html" in [used.name for used in response.templates]
+    assert re.findall(r'<meta name="robots"[^>]*>', html) == ['<meta name="robots" content="noindex">']
+
+
+# Themes and pages of the site
+
+
+def test_theme_menu(client, podcast):
+    blog, _episode, _audio = podcast
+    url = reverse("cast:select-theme")
+    # The podcast uses this theme, the site another one: without ?theme= the menu would be that one's.
+    assert f'data-hx-get="{url}?theme=htmx"' in client.get(blog.url).content.decode()
+    current = f"http://testserver{blog.url}?search=a&theme=plain"
+    html = client.get(url, HTTP_HX_REQUEST="true", HTTP_HX_CURRENT_URL=current, query_params={"theme": "htmx"})
+    html = html.content.decode()
+    assert "<html" not in html
+    # ?theme= would win over the choice that is about to be saved.
+    assert f'name="next" value="{blog.url}?search=a"' in html
+    assert re.search(r'value="htmx" aria-current="true"', html)
+    response = client.post(url, {"template_base_dir": "plain", "next": blog.url})
+    assert response.status_code == 302 and response["Location"] == blog.url
+    assert 'class="sheet' not in client.get(blog.url).content.decode()
+
+
+def test_theme_menu_ignores_the_address_of_another_host(client, db):
+    html = client.get(
+        reverse("cast:select-theme"),
+        HTTP_HX_REQUEST="true",
+        HTTP_HX_CURRENT_URL="https://evil.example/page/",
+        query_params={"theme": "htmx"},
+    ).content.decode()
+    assert f'name="next" value="{reverse("cast:select-theme")}"' in html
+
+
+def test_theme_page_for_readers_without_a_script(client, db):
+    page_of(client.get(reverse("cast:select-theme"), {"theme": "htmx"}))
+
+
+def test_site_page_without_a_blog(rf, db):
+    template = engines["django"].from_string(
+        '{% extends "cast/htmx/base.html" %}{% block title %}Imprint{% endblock %}'
+        "{% block content %}<h1>Imprint</h1>{% endblock %}"
+        '{% block footer_links %}<a href="/imprint/">Imprint</a>{% endblock %}'
+    )
+    html = template.render({}, rf.get("/imprint/"))
+    assert "<title>Imprint</title>" in html
+    assert '<a href="/imprint/">Imprint</a>' in element(html, r'<footer class="site-foot">.*?</footer>')

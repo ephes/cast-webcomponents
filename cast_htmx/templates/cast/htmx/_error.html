@@ -1,0 +1,12 @@
+{% extends "./base.html" %}
+{% load i18n %}
+{% block sheet %}error{% endblock sheet %}
+{% block meta %}<meta name="robots" content="noindex, nofollow">{% endblock meta %}
+{% block content %}
+  <div class="field field--error">
+    <span class="label">{% translate "Error" %} {% block code %}{% endblock code %}</span>
+    <h1>{% block heading %}{% endblock heading %}</h1>
+    <p>{% block explanation %}{% endblock explanation %}</p>
+    <p><a href="/">{% translate "To the home page" %}</a></p>
+  </div>
+{% endblock content %}

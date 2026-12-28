@@ -1,0 +1,4 @@
+{% load cast_htmx %}
+{# Answer to a request for #paging-area: search, filters and paging. #}
+{% include "./_list.html" %}
+{% if filterset and "page" not in request.GET %}{% include "./_facets.html" with out_of_band=True %}{% endif %}

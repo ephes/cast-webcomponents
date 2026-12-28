@@ -1,0 +1,66 @@
+{% extends "./base.html" %}
+{% load i18n cast_htmx %}
+
+{% block sheet %}feed{% endblock sheet %}
+{% block title %}{% if is_podcast %}{% translate "Subscribe" %}{% else %}{% translate "Feeds" %}{% endif %} – {{ blog.title }}{% endblock title %}
+
+{% block content %}
+  {% cast_htmx_platforms as platforms %}
+  {% cast_htmx_follow_links as profiles %}
+  {% cast_htmx_newsletter_form blog as newsletter %}
+  <header class="head">
+    <div class="field field--title">
+      <span class="label">{% if is_podcast %}{% translate "Subscribe" %}{% else %}{% translate "Feeds" %}{% endif %}</span>
+      <h1>{{ blog.title }}</h1>
+    </div>
+    <div class="field field--back"><a href="{% if blog.url %}{{ blog.url }}{% else %}/{% endif %}">{% blocktranslate with title=blog.title %}Back to {{ title }}{% endblocktranslate %}</a></div>
+  </header>
+  {% if platforms %}
+    <section class="field field--platforms">
+      <h2 class="label">{% translate "Listen in" %}</h2>
+      <ul class="links links--large">{% for link in platforms %}<li><a href="{{ link.url }}" rel="noopener">{{ link.label }}</a></li>{% endfor %}</ul>
+    </section>
+  {% endif %}
+  {% if is_podcast %}{% block podlove_subscribe_button %}{% endblock podlove_subscribe_button %}{% endif %}
+  {% if is_podcast and podcast_feeds %}
+    <section class="field field--podcast-feeds">
+      <h2 class="label">{% translate "Podcast feeds" %}</h2>
+      <p>{% translate "Copy an address into your podcast app. M4A is a good choice for almost everyone." %}</p>
+      <table>
+        <thead><tr><th scope="col">{% translate "Format" %}</th><th scope="col">RSS</th><th scope="col">Atom</th><th scope="col" class="needs-js"><span class="visually-hidden">{% translate "Copy" %}</span></th></tr></thead>
+        <tbody>
+          {% cast_htmx_podcast_formats blog as formats %}
+          {% for feed in podcast_feeds %}
+            {% if not formats or feed.format in formats %}
+              <tr>
+                <th scope="row">{{ feed.format_label }}</th>
+                <td><a href="{{ feed.rss_url }}" data-hx-boost="false">RSS<span class="visually-hidden"> {{ feed.format_label }}</span></a></td>
+                <td><a href="{{ feed.atom_url }}" data-hx-boost="false">Atom<span class="visually-hidden"> {{ feed.format_label }}</span></a></td>
+                <td class="needs-js"><button type="button" class="link" data-copy="{{ request.scheme }}://{{ request.get_host }}{{ feed.rss_url }}" data-label-copied="{% translate 'Copied' %}" data-label-failed="{% translate 'Could not copy' %}"><span data-copy-label>{% translate "Copy address" %}</span><span class="visually-hidden"> {{ feed.format_label }}</span></button></td>
+              </tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  {% endif %}
+  <section class="field field--feeds">
+    <h2 class="label">{% if is_podcast %}{% translate "All posts as a feed" %}{% else %}{% translate "Feeds" %}{% endif %}</h2>
+    <ul class="links links--large">
+      <li><a href="{{ blog_feed_url }}" data-hx-boost="false">RSS</a></li>
+      <li><a href="{{ blog_atom_feed_url }}" data-hx-boost="false">Atom</a></li>
+    </ul>
+  </section>
+  {% if newsletter %}
+    <section class="field field--newsletter" id="newsletter">
+      <h2 class="label">{% translate "By e-mail" %}</h2>
+      {{ newsletter }}
+    </section>
+  {% endif %}
+  {% if profiles %}
+    <section class="field field--profiles">
+      <h2 class="label">{% translate "Follow" %}</h2>
+      <ul class="links links--large">{% for link in profiles %}<li><a href="{{ link.url }}" rel="{{ link.rel }} noopener">{{ link.label }}</a></li>{% endfor %}</ul>
+    </section>
+  {% endif %}
+{% endblock content %}

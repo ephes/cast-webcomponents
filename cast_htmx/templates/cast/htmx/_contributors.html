@@ -1,0 +1,12 @@
+{% load i18n %}
+<div class="field field--people">
+  <span class="label">{% translate "Hosts and Guests" %}</span>
+  <ul class="people">
+    {% for assignment in episode_contributors %}
+      <li>
+        {% with avatar_url=assignment.get_avatar_rendition_url %}{% if avatar_url %}<img src="{{ avatar_url }}" alt="" width="40" height="40" loading="lazy" decoding="async">{% endif %}{% endwith %}
+        <span>{% if assignment.href %}<a href="{{ assignment.href }}" rel="noopener">{{ assignment.display_name }}</a>{% else %}{{ assignment.display_name }}{% endif %} <small>{{ assignment.get_role_display }}</small></span>
+      </li>
+    {% endfor %}
+  </ul>
+</div>
