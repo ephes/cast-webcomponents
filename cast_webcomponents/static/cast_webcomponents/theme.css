@@ -530,6 +530,7 @@ html[data-dock] body { padding-bottom: 4.5rem }
 
 /* What was said: caption and entry, a thousand times */
 .transcript .turns { margin-top: 2rem }
+.transcript-body[aria-busy] { min-height: 100vh }
 .transcript-body > .turns { padding: 0 var(--pad) var(--pad) }
 .transcript-body > p { padding: .25rem var(--pad) var(--pad) }
 .turn { padding: .7rem 0; border-top: 1px solid var(--rule); content-visibility: auto; contain-intrinsic-size: auto 7rem }

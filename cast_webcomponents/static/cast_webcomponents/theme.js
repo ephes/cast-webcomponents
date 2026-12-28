@@ -258,6 +258,8 @@ class CastInclude extends HTMLElement {
   }
 
   async #load() {
+    // The stylesheet makes room meanwhile: what follows moves with the click, not when the answer comes.
+    this.ariaBusy = "true";
     try {
       // With this header django-cast answers with the theme's own list of themes instead of a page.
       const response = await fetch(this.getAttribute("src"), { headers: { "HX-Request": "true" } });
@@ -265,6 +267,7 @@ class CastInclude extends HTMLElement {
       // Without it the link to the page with the content stays.
       if (part) this.replaceChildren(part);
     } catch { /* the link stays */ }
+    this.ariaBusy = null;
   }
 }
 
