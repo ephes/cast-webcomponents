@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Translations: the compiled catalog ships with the package.
+*.pot
+
+# Example site
+example/db.sqlite3
+example/media/
+example/staticfiles/
+
+# Editors and systems
+.idea/
+.vscode/
+*.swp
+.DS_Store
+.env
