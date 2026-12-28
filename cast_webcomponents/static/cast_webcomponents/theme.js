@@ -163,6 +163,7 @@ class CastPages extends HTMLElement {
         script.replaceWith(copy);
       }
     }
+    root.classList.add("turned"); // fonts that were late for the first page, see theme.css
     this.replaceChildren(sheet);
     this.dispatchEvent(new CustomEvent("cast-page", { bubbles: true }));
   }

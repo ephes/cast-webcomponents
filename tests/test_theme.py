@@ -487,3 +487,18 @@ def test_german_labels_are_the_ones_of_the_theme():
     with translation.override("de"):
         assert "Mitwirkende" in render_to_string("cast/webcomponents/_contributors.html")
         assert translation.pgettext("cast-webcomponents", "Post") == "Beitrag"
+
+
+def test_late_fonts_do_not_move_the_page():
+    """A font that comes after the first paint may only be used under the names for the next page."""
+    css = (Path(cast_webcomponents.__file__).parent / "static/cast_webcomponents/theme.css").read_text()
+    faces = re.findall(r'@font-face \{\s*font-family: "(Vordruck[^"]*)";([^}]*)\}', css)
+    display = {(family, "optional" in rules) for family, rules in faces}
+    assert display == {
+        ("Vordruck Entry", True),
+        ("Vordruck Label", True),
+        ("Vordruck Entry Late", False),
+        ("Vordruck Label Late", False),
+    }
+    first_page = element(css, r":root \{.*?\n\}")
+    assert "Late" not in first_page and "Vordruck Entry" in first_page

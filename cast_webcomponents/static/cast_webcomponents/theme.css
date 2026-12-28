@@ -11,13 +11,13 @@
 
 /* Fonts */
 
+/* A font is there when the page is painted, or it is not used: when it comes later, lines break anew
+   and everything below them moves. The base template and cast_webcomponents_fonts preload them. */
 @font-face {
   font-family: "Vordruck Entry";
   src: url("fonts/vordruck-entry.woff2") format("woff2");
-  font-display: swap;
+  font-display: optional;
 }
-/* Both arrive with the text that uses them (see cast_webcomponents_fonts), or else on the next page:
-   when they come late, lines break anew and everything below them moves. */
 @font-face {
   font-family: "Vordruck Entry";
   src: url("fonts/vordruck-entry-bold.woff2") format("woff2");
@@ -32,6 +32,19 @@
 }
 @font-face {
   font-family: "Vordruck Label";
+  src: url("fonts/vordruck-label.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: optional;
+}
+/* For the browser the next page of <cast-pages> is still the same one, where a late font stays unused.
+   Under these names it is taken then, see .turned. */
+@font-face {
+  font-family: "Vordruck Entry Late";
+  src: url("fonts/vordruck-entry.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Vordruck Label Late";
   src: url("fonts/vordruck-label.woff2") format("woff2");
   font-weight: 400 700;
   font-display: swap;
@@ -113,6 +126,10 @@
   --gap: clamp(1.5rem, 2.5vw, 2.5rem);
   --measure: 41rem;
   --spare: clamp(0rem, 100vw - 2 * var(--gutter) - var(--caption) - var(--gap) - var(--measure) - 1rem, 24rem);
+}
+:root.turned {
+  --serif: "Vordruck Entry", "Vordruck Entry Late", "Entry Fallback", Georgia, serif;
+  --sans: "Vordruck Label", "Vordruck Label Late", "Label Fallback", "Label Fallback Wide", Arial, sans-serif;
 }
 html {
   --rule: color-mix(in oklab, var(--ink) 42%, var(--paper));
