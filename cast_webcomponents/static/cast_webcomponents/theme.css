@@ -16,17 +16,19 @@
   src: url("fonts/vordruck-entry.woff2") format("woff2");
   font-display: swap;
 }
+/* Both arrive with the text that uses them (see cast_webcomponents_fonts), or else on the next page:
+   when they come late, lines break anew and everything below them moves. */
 @font-face {
   font-family: "Vordruck Entry";
   src: url("fonts/vordruck-entry-bold.woff2") format("woff2");
   font-weight: 700;
-  font-display: swap;
+  font-display: optional;
 }
 @font-face {
   font-family: "Vordruck Entry";
   src: url("fonts/vordruck-entry-italic.woff2") format("woff2");
   font-style: italic;
-  font-display: swap;
+  font-display: optional;
 }
 @font-face {
   font-family: "Vordruck Label";

@@ -67,10 +67,10 @@
           {% url "cast:select-theme" as theme_url %}
           {# The choices are loaded when the menu opens. The form in them needs a CSRF token, #}
           {# and a page without one can be cached. ?theme= asks for the menu of this theme, #}
-          {# also where the site itself uses another one. #}
+          {# also where the site itself uses another one. It leads back to the page it was loaded from. #}
           <cast-menu><details class="menu menu--theme">
             <summary>{% translate "Theme" context "look of the site" %}</summary>
-            <cast-include class="menu-panel" src="{{ theme_url }}?theme=webcomponents" select=".theme-form">
+            <cast-include always class="menu-panel" src="{{ theme_url }}?theme=webcomponents" select=".theme-form">
               <a href="{{ theme_url }}?theme=webcomponents" data-reload>{% translate "Select Theme" context "look of the site" %}</a>
             </cast-include>
           </details></cast-menu>

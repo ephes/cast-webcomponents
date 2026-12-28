@@ -412,7 +412,7 @@ def test_theme_menu(client, podcast):
     url = reverse("cast:select-theme")
     # The podcast uses this theme, the site another one: without ?theme= the menu would be that one's.
     assert (
-        f'<cast-include class="menu-panel" src="{url}?theme=webcomponents" select=".theme-form">'
+        f'<cast-include always class="menu-panel" src="{url}?theme=webcomponents" select=".theme-form">'
         in client.get(blog.url).content.decode()
     )
     current = f"http://testserver{blog.url}?search=a&theme=plain"

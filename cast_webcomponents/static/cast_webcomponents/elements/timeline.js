@@ -13,7 +13,7 @@ class CastTimeline extends HTMLElement {
 
   connectedCallback() {
     this.#links = [...this.querySelectorAll("a[href*='t=']")]
-      .map((link) => ({ link, at: Number(link.dataset.at ?? new URL(link.href).searchParams.get("t")) }))
+      .map((link) => ({ link, at: Number.parseFloat(link.dataset.at ?? new URL(link.href).searchParams.get("t")) }))
       .filter(({ at }) => Number.isFinite(at));
     this.addEventListener("click", this);
     // A module of its own may come before the player's.

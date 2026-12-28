@@ -29,7 +29,7 @@
       {% if page.description %}
         <div class="field field--about">
           <span class="label">{% translate "About" %}</span>
-          <div class="prose">{% block hero_tagline %}{{ page.description|richtext }}{% endblock hero_tagline %}</div>
+          <div class="prose">{% filter cast_webcomponents_fonts %}{% block hero_tagline %}{{ page.description|richtext }}{% endblock hero_tagline %}{% endfilter %}</div>
         </div>
       {% endif %}
       {% block feeds %}

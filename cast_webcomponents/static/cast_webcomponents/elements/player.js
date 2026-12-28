@@ -329,11 +329,14 @@ class Transport extends HTMLElement {
 class CastPlayer extends Transport {
   // The place chosen on this page before the recording runs; the saved one counts otherwise.
   #at;
+  #placed = false;
 
   connectedCallback() {
-    if (this.#at === undefined && this.hasAttribute("from-address")) {
+    // Only once: the element may leave the page and come back when the listener is somewhere else.
+    if (!this.#placed && this.hasAttribute("from-address")) {
       this.#at = Number(new URLSearchParams(location.search).get("t")) || undefined;
     }
+    this.#placed = true;
     super.connectedCallback();
   }
 

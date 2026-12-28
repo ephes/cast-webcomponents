@@ -41,10 +41,17 @@ const KEPT_SHEETS = 10;
 const kept = new Map();
 const places = new Map();
 let entry = history.state?.cast ?? Date.now();
+// The entry whose sheet is on the screen. While the page of another entry loads, it is the older one.
+let shown = entry;
 
 const remember = (url, { replace = false } = {}) => {
-  if (!replace) entry += 1;
+  if (!replace) {
+    entry += 1;
+    // Entries that the reader has gone back from are gone now.
+    for (const list of [kept, places]) for (const number of list.keys()) if (number >= entry) list.delete(number);
+  }
   history[replace ? "replaceState" : "pushState"]({ cast: entry }, "", url);
+  shown = entry;
 };
 
 class CastPages extends HTMLElement {
@@ -75,10 +82,7 @@ class CastPages extends HTMLElement {
     const page = await this.#fetch(url);
     if (!page) return;
     this.#keep();
-    // Entries that the reader has gone back from are gone now.
-    for (const number of kept.keys()) if (number > entry) kept.delete(number);
     if (page.address.pathname === url.pathname) page.address.hash = url.hash;
-    history.scrollRestoration = "manual";
     remember(page.address);
     this.#show(page);
     const target = url.hash && document.getElementById(decodeURIComponent(url.hash.slice(1)));
@@ -103,23 +107,28 @@ class CastPages extends HTMLElement {
       return;
     }
     if (number === entry) return;
+    const place = places.get(number) ?? 0;
     this.#request?.abort();
-    if ($(".sheet", this)) this.#keep();
+    this.#keep();
     entry = number;
     const page = kept.get(number) ?? (await this.#fetch(new URL(location.href)));
     if (!page || entry !== number) return;
+    // It is live again, and what the reader does to it now may belong to another entry.
+    kept.delete(number);
     this.#show(page);
-    scrollTo(0, places.get(number) ?? 0);
+    shown = number;
+    scrollTo(0, place);
   }
 
   #keep() {
-    kept.set(entry, { sheet: $(".sheet", this), title: document.title, links: $$(".site-links > *") });
+    kept.set(shown, { sheet: $(".sheet", this), title: document.title, links: $$(".site-links > *") });
     if (kept.size > KEPT_SHEETS) kept.delete(kept.keys().next().value);
   }
 
   // The parts of the page at this address, or null if the browser has to open it itself.
   async #fetch(url) {
     this.#request?.abort();
+    for (const search of $$("cast-search", this)) search.stop();
     const request = (this.#request = new AbortController());
     this.ariaBusy = "true";
     try {
@@ -144,7 +153,9 @@ class CastPages extends HTMLElement {
     $(".site-links")?.replaceChildren(...links);
     for (const menu of $$("cast-menu details[open]")) menu.open = false;
     // Scripts of embedded content do not run by themselves in a page that was parsed.
-    if (!sheet.isConnected && sheet.ownerDocument !== document) {
+    const fresh = sheet.ownerDocument !== document;
+    document.adoptNode(sheet);
+    if (fresh) {
       for (const script of $$("script", sheet)) {
         const copy = document.createElement("script");
         for (const { name, value } of script.attributes) copy.setAttribute(name, value);
@@ -169,7 +180,13 @@ class CastSearch extends HTMLElement {
 
   disconnectedCallback() {
     for (const name of ["input", "submit", "click"]) this.removeEventListener(name, this);
+    this.stop();
+  }
+
+  /** The reader leaves: an answer that comes now must not change the address of the next page. */
+  stop() {
     clearTimeout(this.#timer);
+    this.#request?.abort();
   }
 
   handleEvent(event) {
@@ -183,7 +200,7 @@ class CastSearch extends HTMLElement {
       const link = event.target.closest(".facets a:not(.reset), .paging a");
       if (!link) return;
       event.preventDefault();
-      const field = link.closest(".facet, .field--order")?.classList[1];
+      const field = [...(link.closest(".facet, .field--order")?.classList ?? [])].at(-1);
       this.#update(new URL(link.href)).then((done) => {
         if (!done) return;
         // The link is gone. The keyboard goes on where the same choice is now.
@@ -229,7 +246,7 @@ class CastSearch extends HTMLElement {
   }
 }
 
-/* ---- <cast-include src="…" select="…"> ---- */
+/* ---- <cast-include src="…" select="…">, with "always" every time the <details> opens ---- */
 
 class CastInclude extends HTMLElement {
   #details = null;
@@ -237,7 +254,7 @@ class CastInclude extends HTMLElement {
   connectedCallback() {
     if (this.#details) return;
     this.#details = this.closest("details");
-    this.#details?.addEventListener("toggle", () => this.#load(), { once: true });
+    this.#details?.addEventListener("toggle", () => this.#details.open && this.#load(), { once: !this.hasAttribute("always") });
   }
 
   async #load() {

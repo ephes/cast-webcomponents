@@ -73,12 +73,25 @@ class CastGallery extends HTMLElement {
     const stepped = this.shadowRoot.activeElement;
     previous.disabled = index === 0;
     next.disabled = index === links.length - 1;
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      dialog.showModal();
+      // On the document: after a click on the picture nothing in the dialog has the focus.
+      document.addEventListener("keydown", this.#onKey);
+    }
     // The button that brought us to the end is off now; the keyboard goes on with the other one.
     if (!stepped || stepped.disabled) (next.disabled ? (previous.disabled ? dialog.querySelector("[data-close]") : previous) : next).focus();
     // The next one is there when it is wanted.
     if (links[index + 1]) this.#picture(links[index + 1]);
   }
+
+  #step(by) {
+    if (this.links[this.#index + by]) this.show(this.#index + by);
+  }
+
+  #onKey = (event) => {
+    if (event.key === "ArrowLeft") this.#step(-1);
+    if (event.key === "ArrowRight") this.#step(1);
+  };
 
   #picture(link) {
     const picture = document.createElement("picture");
@@ -104,23 +117,19 @@ class CastGallery extends HTMLElement {
     previous.textContent = texts.previous;
     next.textContent = texts.next;
     close.textContent = texts.close;
-    const step = (by) => this.links[this.#index + by] && this.show(this.#index + by);
-    previous.addEventListener("click", () => step(-1));
-    next.addEventListener("click", () => step(1));
+    previous.addEventListener("click", () => this.#step(-1));
+    next.addEventListener("click", () => this.#step(1));
     close.addEventListener("click", () => dialog.close());
-    dialog.addEventListener("keydown", (event) => {
-      if (event.key === "ArrowLeft") step(-1);
-      if (event.key === "ArrowRight") step(1);
-    });
     dialog.addEventListener("pointerdown", (event) => (this.#startX = event.pointerType === "touch" ? event.clientX : null));
     dialog.addEventListener("pointerup", (event) => {
       const moved = this.#startX === null ? 0 : event.clientX - this.#startX;
-      if (Math.abs(moved) > 50) step(moved > 0 ? -1 : 1);
+      if (Math.abs(moved) > 50) this.#step(moved > 0 ? -1 : 1);
     });
     dialog.querySelector(".picture").addEventListener("click", (event) => event.target === event.currentTarget && dialog.close());
     // Clicks in here are not clicks on the links outside.
     dialog.addEventListener("click", (event) => event.stopPropagation());
     dialog.addEventListener("close", () => {
+      document.removeEventListener("keydown", this.#onKey);
       dialog.querySelector(".picture").replaceChildren();
       this.links[this.#index]?.focus();
     });

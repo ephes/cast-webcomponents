@@ -242,6 +242,23 @@ FONTS = {
     "italic": re.compile(r"<(?:i|em|cite|blockquote)(?:\s[^>]*)?>", re.IGNORECASE),
     "bold": re.compile(r"<(?:b|strong)(?:\s[^>]*)?>", re.IGNORECASE),
 }
+
+
+@register.filter(is_safe=True)
+def cast_webcomponents_fonts(html: str) -> str:
+    """Fetch the italic and the bold font together with the text that uses them.
+
+    Most pages need neither. Where they are used, they have to arrive with the
+    text: a line that breaks anew moves everything below it. The preload sits
+    inside the first such element, where no rule for neighbours sees it.
+    """
+    for name, tag in FONTS.items():
+        url = static(f"cast_webcomponents/fonts/vordruck-entry-{name}.woff2")
+        preload = f'<link rel="preload" href="{url}" as="font" type="font/woff2" crossorigin>'
+        html = tag.sub(lambda match, preload=preload: match[0] + preload, html, count=1)
+    return html
+
+
 HEADING = re.compile(r"<(/?)h([1-6])(?=[\s>])", re.IGNORECASE)
 
 
@@ -276,13 +293,7 @@ def cast_webcomponents_block(context: Context, block: Any) -> str:
             outline.append(int(match[2]))
         return f"<{match[1]}h{min(title + len(outline), 6)}"
 
-    # Most posts need neither italics nor bold. Where they are used, they have to arrive with the text:
-    # a line that breaks anew moves everything below it.
-    # The preload sits inside the first such element, where no rule for neighbours sees it.
-    for name, tag in FONTS.items():
-        url = static(f"cast_webcomponents/fonts/vordruck-entry-{name}.woff2")
-        preload = f'<link rel="preload" href="{url}" as="font" type="font/woff2" crossorigin>'
-        html = tag.sub(lambda match, preload=preload: match[0] + preload, html, count=1)
+    html = cast_webcomponents_fonts(html)
     # A listing that scrolls sideways has to be reachable with the keyboard.
     html = html.replace('<div class="highlight">', '<div class="highlight" tabindex="0">')
     return mark_safe(HEADING.sub(level, IMAGE.sub(attributes, html)))
