@@ -17,9 +17,9 @@ const STYLE = /* css */ `
   :host { display: block }
   dialog { --paper: var(--cast-gallery-paper, #10173a); --ink: var(--cast-gallery-ink, #a9b9ff); --entry: var(--cast-gallery-entry, #e8ecff); width: 100vw; max-width: none; height: 100dvh; max-height: none; box-sizing: border-box; margin: 0; padding: 0; background: var(--paper); border: 0; color: var(--entry); color-scheme: dark }
   dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto auto }
-  .picture { touch-action: pan-y pinch-zoom; display: grid; place-items: center; min-height: 0 }
-  picture { display: contents }
-  img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain }
+  .picture { touch-action: pan-y pinch-zoom; position: relative; min-height: 0 }
+  /* Out of the flow, so that its limit is the box and not its own height. */
+  img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain }
   p { margin: 0; padding: .6rem clamp(1rem, 4vw, 4rem); font: 1.0625rem/1.4 var(--cast-entry-font, "Vordruck Entry", Georgia, serif) }
   p:empty { display: none }
   .controls { display: flex; border-top: 1px solid var(--ink) }
