@@ -688,7 +688,7 @@ main:has(.filter-form.htmx-request, #paging-area .htmx-request, #facets .htmx-re
   .post > .body :is(.block-code, .block-gallery, .block-image, .block-embed, .block-video) { margin-right: calc(-1 * var(--spare)) }
 
   .turn, .comment { display: grid; grid-template-columns: calc(var(--caption) - var(--in, 0px)) minmax(0, var(--measure)); column-gap: var(--gap) }
-  .turn-head { justify-content: space-between }
+  .turn-head a { margin-left: auto }
   .comment-head { display: block; grid-row: span 9 }
   .comment-head > * { display: block; line-height: 1.4 }
   .comment > :not(.comment-head) { grid-column: 2 }

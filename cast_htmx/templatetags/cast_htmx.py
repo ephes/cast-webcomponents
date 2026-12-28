@@ -17,6 +17,7 @@ from django import template
 from django.db.models import Count, Q
 from django.template import Context
 from django.template.loader import select_template
+from django.templatetags.static import static
 from django.urls import NoReverseMatch, reverse
 from django.utils.encoding import escape_uri_path
 from django.utils.html import escape, format_html, strip_tags
@@ -239,6 +240,10 @@ def cast_htmx_terms(page: Any) -> list[dict[str, str]]:
 
 
 IMAGE = re.compile(r"<img\b(?![^>]*\bloading=)")
+FONTS = {
+    "italic": re.compile(r"<(?:i|em|cite|blockquote)(?:\s[^>]*)?>", re.IGNORECASE),
+    "bold": re.compile(r"<(?:b|strong)(?:\s[^>]*)?>", re.IGNORECASE),
+}
 HEADING = re.compile(r"<(/?)h([1-6])(?=[\s>])", re.IGNORECASE)
 
 
@@ -273,6 +278,15 @@ def cast_htmx_block(context: Context, block: Any) -> str:
             outline.append(int(match[2]))
         return f"<{match[1]}h{min(title + len(outline), 6)}"
 
+    # Most posts need neither italics nor bold. Where they are used, they have to arrive with the text:
+    # a line that breaks anew moves everything below it.
+    # The preload sits inside the first such element, where no rule for neighbours sees it.
+    for name, tag in FONTS.items():
+        url = static(f"cast_htmx/fonts/vordruck-entry-{name}.woff2")
+        preload = f'<link rel="preload" href="{url}" as="font" type="font/woff2" crossorigin>'
+        html = tag.sub(lambda match, preload=preload: match[0] + preload, html, count=1)
+    # A listing that scrolls sideways has to be reachable with the keyboard.
+    html = html.replace('<div class="highlight">', '<div class="highlight" tabindex="0">')
     return mark_safe(HEADING.sub(level, IMAGE.sub(attributes, html)))
 
 

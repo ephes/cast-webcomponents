@@ -136,6 +136,19 @@ def test_headings_of_a_body_do_not_skip_a_level(body, detail, levels):
     assert re.findall(r"<h(\d)", html) == re.findall(r"</h(\d)", html)
 
 
+def test_fonts_of_a_block_come_with_it_and_listings_take_the_focus():
+    template = Template("{% load cast_htmx %}{% cast_htmx_block block %}")
+
+    def render(body):
+        block = SimpleNamespace(render_as_block=lambda context: mark_safe(body))
+        return template.render(Context({"block": block, "render_detail": True}))
+
+    assert "preload" not in render("<p>Plain <br> <img src=x></p>")
+    html = render("<blockquote>Said</blockquote>")
+    assert html.count("preload") == 1 and "vordruck-entry-italic" in html
+    assert '<div class="highlight" tabindex="0">' in render('<div class="highlight"><pre></pre></div>')
+
+
 def test_only_the_first_picture_of_the_list_comes_first(client, podcast):
     blog, _episode, _audio = podcast
     body = json.dumps(devdata.add_image_to_body(body=devdata.create_python_body()))
