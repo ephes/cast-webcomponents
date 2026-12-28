@@ -78,6 +78,10 @@ Blocks of `base.html`: `title`, `meta` (with `description` in it), `css`, `icon`
 `episode_contributors` and `detail_link`; the subscribe page has
 `podlove_subscribe_button`.
 
+Content with headings of its own, such as webmentions, fits into the outline of
+the page with `{% filter cast_webcomponents_headings:2 %}…{% endfilter %}`: its
+headings begin one level below the given one.
+
 Three rules keep the page changes working:
 
 - A page has one `<div class="sheet …">` directly inside `<cast-pages>`. Page

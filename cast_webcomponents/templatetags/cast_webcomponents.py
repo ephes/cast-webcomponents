@@ -262,6 +262,30 @@ def cast_webcomponents_fonts(html: str) -> str:
 HEADING = re.compile(r"<(/?)h([1-6])(?=[\s>])", re.IGNORECASE)
 
 
+def headings_below(title: int, html: str, outline: list[int]) -> str:
+    """Give the headings the levels that follow a title.
+
+    Screen readers move by headings. Bodies often begin with a third level, or
+    skip one: the levels that are there follow each other below the title.
+    ``outline`` holds the open levels, for texts that come in several pieces.
+    """
+
+    def level(match: re.Match[str]) -> str:
+        if not match[1]:
+            while outline and outline[-1] >= int(match[2]):
+                outline.pop()
+            outline.append(int(match[2]))
+        return f"<{match[1]}h{min(title + len(outline), 6)}"
+
+    return HEADING.sub(level, html)
+
+
+@register.filter(is_safe=True)
+def cast_webcomponents_headings(html: str, title: int) -> str:
+    """The same for a site's own templates: ``{% filter cast_webcomponents_headings:2 %}…{% endfilter %}``."""
+    return headings_below(title, html, [])
+
+
 @register.simple_tag(takes_context=True)
 def cast_webcomponents_block(context: Context, block: Any) -> str:
     """Render a block of the body; pictures below the first screen load when the reader gets near them.
@@ -281,22 +305,12 @@ def cast_webcomponents_block(context: Context, block: Any) -> str:
         first, seen[0] = not seen[0], True
         return match[0] + (' fetchpriority="high"' if first else ' loading="lazy" decoding="async"')
 
-    # Screen readers move by headings. Bodies often begin with a third level, or skip one: the levels
-    # that are there follow each other below the title, which is a second level in a list.
-    outline = context.render_context.setdefault(HEADING, [])
     title = 1 if context.get("render_detail") else 2
-
-    def level(match: re.Match[str]) -> str:
-        if not match[1]:
-            while outline and outline[-1] >= int(match[2]):
-                outline.pop()
-            outline.append(int(match[2]))
-        return f"<{match[1]}h{min(title + len(outline), 6)}"
-
+    html = headings_below(title, html, context.render_context.setdefault(HEADING, []))
     html = cast_webcomponents_fonts(html)
     # A listing that scrolls sideways has to be reachable with the keyboard.
     html = html.replace('<div class="highlight">', '<div class="highlight" tabindex="0">')
-    return mark_safe(HEADING.sub(level, IMAGE.sub(attributes, html)))
+    return mark_safe(IMAGE.sub(attributes, html))
 
 
 # Audio

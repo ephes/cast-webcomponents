@@ -450,3 +450,8 @@ def test_site_page_without_a_blog(rf, db):
     html = template.render({}, rf.get("/imprint/"))
     assert "<title>Imprint</title>" in html
     assert '<a href="/imprint/">Imprint</a>' in element(html, r'<footer class="site-foot">.*?</footer>')
+
+
+def test_headings_of_a_site_follow_the_title():
+    source = "{% filter cast_webcomponents_headings:2 %}<h4>A</h4><h5>B</h5><h4>C</h4>{% endfilter %}"
+    assert Template("{% load cast_webcomponents %}" + source).render(Context()) == "<h3>A</h3><h4>B</h4><h3>C</h3>"
