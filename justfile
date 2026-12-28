@@ -3,9 +3,10 @@
 default:
     @just --list
 
-# Install the Python dependencies
+# Install the Python dependencies, and WebKit for the test of the page widths
 install:
     uv sync
+    uv run playwright install webkit
 
 # Lint the Python code
 lint:

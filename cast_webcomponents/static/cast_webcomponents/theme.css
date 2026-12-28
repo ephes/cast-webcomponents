@@ -641,7 +641,8 @@ cast-search[aria-busy] #paging-area { opacity: .55 }
   .comment-form > h3 { position: absolute; left: calc(-1 * (var(--caption) + var(--gap))); width: var(--caption) }
 }
 @media (min-width: 72rem) {
-  .entry > .body { max-width: none; columns: 30rem; column-gap: var(--gap) }
+  /* Not with a gallery: Safari cannot break its rows and puts a column beside the page. */
+  .entry > .body:not(:has(.gallery)) { max-width: none; columns: 30rem; column-gap: var(--gap) }
 }
 
 @media (prefers-reduced-motion: reduce) {

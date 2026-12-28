@@ -27,7 +27,12 @@ dependencies = ["django-cast>=0.2.71"]
 Source = "https://github.com/ephes/cast-webcomponents"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-django>=4.9", "ruff>=0.8"]
+dev = [
+    "playwright>=1.64.1",
+    "pytest>=8",
+    "pytest-django>=4.9",
+    "ruff>=0.8",
+]
 
 # django-cast 0.2.71 is not on PyPI yet; development uses its develop branch.
 # Published metadata keeps `django-cast>=0.2.71`.
