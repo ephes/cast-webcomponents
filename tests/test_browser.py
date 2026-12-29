@@ -2,6 +2,7 @@
 
 import io
 import re
+import time
 import wave
 from datetime import timedelta
 from pathlib import Path
@@ -10,6 +11,7 @@ import pytest
 from cast import devdata
 from cast.models import Audio, ChapterMark
 from django.core.files.base import ContentFile
+from django_comments.forms import CommentSecurityForm
 from django_comments.signals import comment_will_be_posted
 from playwright.sync_api import expect
 
@@ -182,6 +184,26 @@ def test_link_to_a_place_in_the_running_episode(page, site):
     assert position(page) >= 500
 
 
+def test_going_back_to_a_place_that_was_not_played(page, site):
+    # The oldest first, so the episode is on the first page.
+    podcast = f"{site.list}&o=visible_date"
+    page.goto(podcast)
+    follow(page, f"{site.episode_path}?t=81")
+    expect(page.locator(f"{PLAYER} [data-time]")).to_have_text("1:21")
+    follow(page, podcast)
+    page.locator(f".entry:has(a[href*='{site.episode_path}']) .play").click()
+    running(page)
+    page.evaluate(f"{DECK}.seek(154)")
+    page.go_back()
+    page.wait_for_selector(PLAYER)
+    assert 154 <= position(page) < 160
+    running(page)
+    # A link that is followed now is still a wish to hear that place.
+    follow(page, f"{site.episode_path}?t=81")
+    page.wait_for_function(f"{DECK}.position < 154")
+    assert 81 <= position(page) < 86
+
+
 def test_the_sound_goes_on_with_the_next_page(page, site):
     page.goto(site.episode)
     play(page)
@@ -329,6 +351,34 @@ def test_the_end_forgets_the_place(mp3, page, site):
     assert position(page) < 5
 
 
+def test_back_to_the_beginning(page, site):
+    page.goto(f"{site.episode}&t=154")
+    play(page)
+    page.locator(f"{PLAYER} .play").click()
+    expect(page.locator(PLAYER)).to_have_attribute("state", "paused")
+    assert 154 <= kept(page) < 160
+    page.locator(f"{PLAYER} [data-seek]").press("Home")
+    expect(page.locator(f"{PLAYER} [data-time]")).to_have_text("0:00")
+    page.locator("cast-dock .close").click()
+    expect(page.locator("cast-dock")).to_be_hidden()
+    expect(page.locator(f"{PLAYER} [data-time]")).to_have_text("0:00")
+    page.goto(site.episode)
+    expect(page.locator(f"{PLAYER} [data-time]")).to_have_text("0:00")
+
+
+@pytest.mark.parametrize(("query", "start"), [("", 154), ("&t=", 154), ("&t=0", 0)])
+def test_link_to_the_beginning(page, site, query, start):
+    page.goto(f"{site.episode}&t=154")
+    play(page)
+    page.goto(site.episode + query)
+    expect(page.locator(f"{PLAYER} [data-time]")).to_have_text(re.compile("^2:3" if start else "^0:00"))
+    play(page)
+    assert start <= position(page) < start + 6
+    # Nothing has been heard yet that would be worth a place of its own.
+    page.locator("cast-dock .close").click()
+    assert (kept(page) >= 154) is bool(start)
+
+
 # Pages
 
 HEAD = """() => Object.fromEntries([
@@ -468,3 +518,91 @@ def test_focus_after_comments(page, site):
     page.locator(f"#{second}").get_by_role("button", name="Delete").click()
     expect(page.locator(".comment")).to_have_count(0)
     assert page.evaluate(ACTIVE) == "comments-title"
+
+
+# Comments
+
+
+def write(page, text):
+    page.locator("#comment-form [name=name]").fill("Priya")
+    page.locator("#comment-form [name=comment]").fill(text)
+
+
+def send(page):
+    page.get_by_role("button", name="Send comment").click()
+
+
+def test_go_on_writing_while_a_comment_is_sent(page, site):
+    page.goto(site.episode)
+    text = page.locator("#comment-form [name=comment]")
+    write(page, "Good episode.")
+    site.delay = 1
+    send(page)
+    text.fill("One more")
+    expect(page.locator(".comment")).to_have_count(1)
+    expect(page.locator(".comment .prose")).to_have_text("Good episode.")
+    # The keyboard is still in the text.
+    page.keyboard.type(" thing.")
+    expect(text).to_have_value("One more thing.")
+    expect(page.locator("#comment-form [name=name]")).to_have_value("Priya")
+    site.delay = 0
+    send(page)
+    expect(page.locator(".comment")).to_have_count(2)
+    expect(page.locator(".comment .prose").last).to_have_text("One more thing.")
+    expect(text).to_have_value("")
+
+
+def test_answer_while_a_comment_is_sent(page, site):
+    page.goto(site.episode)
+    write(page, "Good episode.")
+    send(page)
+    expect(page.locator(".comment")).to_have_count(1)
+    write(page, "One more thing.\n\nAnd another.")
+    site.delay = 1
+    send(page)
+    page.get_by_role("button", name="Reply").click()
+    expect(page.locator(".comment")).to_have_count(2)
+    expect(page.locator("[data-reply-note]")).to_be_visible()
+    # What has been sent is not sent again as an answer.
+    expect(page.locator("#comment-form [name=comment]")).to_have_value("")
+    site.delay = 0
+    write(page, "Agreed.")
+    send(page)
+    expect(page.locator(".comment--depth-1 .prose")).to_have_text("Agreed.")
+
+
+def grow_old(page, seconds):
+    """The comment form as it was signed so many seconds ago."""
+    fields = page.locator("#comment-form")
+    values = {name: fields.locator(f"[name={name}]").input_value() for name in ("content_type", "object_pk")}
+    values["timestamp"] = str(int(time.time()) - seconds)
+    values["security_hash"] = CommentSecurityForm.generate_security_hash(None, **values)
+    for name, value in values.items():
+        fields.locator(f"[name={name}]").evaluate("(field, value) => { field.value = value }", value)
+
+
+@pytest.mark.parametrize("back", [False, True])
+def test_comment_after_hours_on_the_page(page, site, back):
+    page.goto(site.episode)
+    grow_old(page, 7300)
+    write(page, "Good episode.")
+    if back:
+        follow(page, site.list)
+        page.go_back()
+        page.wait_for_selector("#comment-form")
+    send(page)
+    expect(page.locator(".comment .prose")).to_have_text("Good episode.")
+
+
+def test_comment_after_hours_without_a_connection(page, site):
+    page.goto(site.episode)
+    grow_old(page, 7300)
+    write(page, "Good episode.")
+    pages = re.compile(re.escape(site.episode_path))
+    page.route(pages, lambda route: route.abort())
+    send(page)
+    expect(page.locator("[data-form-errors]")).to_be_visible()
+    expect(page.locator("#comment-form [name=comment]")).to_have_value("Good episode.")
+    page.unroute(pages)
+    send(page)
+    expect(page.locator(".comment .prose")).to_have_text("Good episode.")

@@ -121,6 +121,8 @@ const fill = (markup, values) =>
 const PATIENCE = 20000;
 // Or it says "ended" where the data ends. So many seconds before the real end that is a broken line too.
 const ENDING = 15;
+// The first seconds are the beginning, no place worth remembering.
+const BEGINNING = 5;
 
 /* ---- The deck: one <audio> for all players of a page. Tells them with a "change" event. ---- */
 
@@ -197,8 +199,12 @@ class Deck extends EventTarget {
   }
 
   start(item, at) {
-    if (this.item?.key !== item.key) this.#load(item, at ?? savedPosition(item.key));
-    else if (at !== undefined) this.seek(at);
+    if (this.item?.key !== item.key) {
+      this.#load(item, at ?? savedPosition(item.key));
+      this.#forget(at);
+    } else if (at !== undefined) {
+      this.seek(at);
+    }
     this.play();
   }
 
@@ -222,6 +228,7 @@ class Deck extends EventTarget {
     } else {
       this.#pending = target;
     }
+    this.#forget(target);
     this.#changed();
   }
 
@@ -284,7 +291,13 @@ class Deck extends EventTarget {
   #save() {
     if (!this.item || this.#pending !== null || this.#finished) return;
     this.#saved = this.audio.currentTime;
-    if (this.#saved > 5) store.set(positionKey(this.item.key), String(Math.floor(this.#saved)));
+    if (this.#saved > BEGINNING) store.set(positionKey(this.item.key), String(Math.floor(this.#saved)));
+  }
+
+  // Who goes back to the beginning does not want to return to the old place. A recording that only
+  // loads is there for a moment as well, so this is not for #save() to decide.
+  #forget(at) {
+    if (this.item && at <= BEGINNING) store.set(positionKey(this.item.key), null);
   }
 
   #changed(state = this.state) {
@@ -402,14 +415,15 @@ class CastPlayer extends Transport {
   connectedCallback() {
     // Only once: the element may leave the page and come back when the listener is somewhere else.
     if (!this.#placed && this.hasAttribute("from-address")) {
-      this.#at = Number(new URLSearchParams(location.search).get("t")) || undefined;
+      const at = Number(new URLSearchParams(location.search).get("t") || NaN);
+      if (at >= 0) this.#at = at;
     }
-    this.#placed = true;
-    // The reader has followed a link to a place in what is already in the player.
-    if (this.active && this.#at !== undefined) {
-      deck.seek(this.#at);
+    if (this.active) {
+      // The reader has followed a link to a place in what is already in the player.
+      if (!this.#placed && this.#at !== undefined) deck.seek(this.#at);
       this.#at = undefined;
     }
+    this.#placed = true;
     super.connectedCallback();
   }
 

@@ -9,7 +9,9 @@
   `cast-timeline`, `cast-gallery` and `cast-stamp`. Episode pages offer the code
   to put their player elsewhere.
 - One player for the whole site that keeps running between pages. A link to a
-  time (`?t=`) moves it there as well if that episode is already running.
+  time (`?t=`) moves it there as well if that episode is already running, but going
+  back to a page with such a link does not. Whoever goes back to the beginning, also
+  with `?t=0`, starts there the next time instead of at the place saved before.
 - If an audio file is missing or damaged, the player goes on with the next format
   at the same place. If none can be played, or the connection breaks later, it
   says so, and play tries again from where it stopped. This also happens after
@@ -21,7 +23,9 @@
 - Pictures, videos and embedded pages below the first screen load when the
   reader gets near them. Embedded pages without a title get one with the
   name of the site they come from.
-- Comments with replies, and changing and deleting one's own.
+- Comments with replies, and changing and deleting one's own. What is written while
+  a comment is being sent stays in the form, and a comment can also be sent from a
+  page that has been open for hours.
 - Light and dark appearance, English and German.
 - Reading, searching, filtering, commenting and listening work without
   JavaScript.

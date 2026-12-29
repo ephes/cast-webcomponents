@@ -365,6 +365,9 @@ class CastAppearance extends HTMLElement {
 
 /* ---- <cast-comments> ---- */
 
+// Django accepts the signature of a comment form for two hours. After so many seconds it is renewed.
+const SIGNATURE_AGE = 60 * 60;
+
 class CastComments extends HTMLElement {
   connectedCallback() {
     this.addEventListener("click", this);
@@ -419,12 +422,25 @@ class CastComments extends HTMLElement {
     const button = $("button[type=submit]", form);
     button.disabled = true;
     errors.hidden = true;
+    const sent = new FormData(form);
     try {
-      const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
+      await this.#renew(form, sent);
+      const response = await fetch(form.action, { method: "POST", body: sent });
       const page = parse(await response.text());
       const updated = $("cast-comments", page);
       if (response.ok && updated) {
-        this.replaceWith(updated);
+        // What the reader has written meanwhile stays, and so does the keyboard's place in it.
+        const [empty, now] = [$("#comment-form", updated), new FormData(form)];
+        if (empty && [...now].some(([name, value]) => sent.get(name) !== value)) {
+          if (now.get("comment") === sent.get("comment")) form.elements.comment.value = "";
+          const active = form.contains(document.activeElement) ? document.activeElement : null;
+          button.disabled = false;
+          empty.replaceWith(form);
+          this.replaceWith(updated);
+          if (active) return active.focus();
+        } else {
+          this.replaceWith(updated);
+        }
         // The new comment, or the note that it waits for approval. The address of the answer names it.
         const added = document.getElementById(`c${new URL(response.url).searchParams.get("c")}`);
         focus(added ?? $("[role=status]", updated) ?? $("#comments-title", updated));
@@ -437,6 +453,21 @@ class CastComments extends HTMLElement {
     }
     errors.hidden = false;
     button.disabled = false;
+  }
+
+  // A page that has been open for long, or has come back from the history, has an old signature. The same
+  // page has a new one. Without it the comment is sent as it is, and the next try asks again.
+  async #renew(form, sent) {
+    if (Date.now() / 1000 - Number(sent.get("timestamp")) < SIGNATURE_AGE) return;
+    try {
+      const response = await fetch(location.href, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+      const fresh = $("#comment-form", parse(await response.text()))?.elements;
+      if (!fresh || ["content_type", "object_pk"].some((name) => fresh[name].value !== sent.get(name))) return;
+      for (const name of ["timestamp", "security_hash"]) {
+        form.elements[name].value = fresh[name].value;
+        sent.set(name, fresh[name].value);
+      }
+    } catch { /* the server decides */ }
   }
 
   // django-cast answers these with JSON; the list then comes from the server again.
