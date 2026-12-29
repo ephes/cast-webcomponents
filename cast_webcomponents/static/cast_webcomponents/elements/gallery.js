@@ -20,7 +20,7 @@ const STYLE = /* css */ `
   .picture { touch-action: pan-y pinch-zoom; position: relative; min-height: 0 }
   /* Out of the flow, so that its limit is the box and not its own height. */
   img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain }
-  p { margin: 0; padding: .6rem clamp(1rem, 4vw, 4rem); font: 1.0625rem/1.4 var(--cast-entry-font, "Vordruck Entry", Georgia, serif) }
+  p { overflow-wrap: anywhere; margin: 0; padding: .6rem clamp(1rem, 4vw, 4rem); font: 1.0625rem/1.4 var(--cast-entry-font, "Vordruck Entry", Georgia, serif) }
   p:empty { display: none }
   .controls { display: flex; border-top: 1px solid var(--ink) }
   button { flex: 1; min-height: 3.5rem; margin: 0; padding: .5rem; background: none; border: solid var(--ink); border-width: 0 0 0 1px; color: var(--entry); font: 1.0625rem/1.2 var(--cast-label-font, "Vordruck Label", "Arial Narrow", Arial, sans-serif); cursor: pointer }

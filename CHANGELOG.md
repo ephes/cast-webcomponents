@@ -22,3 +22,5 @@
   JavaScript.
 - The list keeps working when the media storage does not answer while a size of
   the cover is still missing: it shows the other size, or no cover.
+- Very long words in names, titles, tags, categories, chapters and captions
+  break, so no page can be moved sideways and nothing is cut off.

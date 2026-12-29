@@ -272,6 +272,9 @@ thead th { font: .875rem/1.25 var(--sans); color: var(--ink) }
 .field { min-width: 0; padding: .5rem var(--pad) var(--pad) }
 :is(.links, .ticks, .people, .site-links, .turns, .comment-list, .gallery, .paging ol, .chapters ol, .theme-form ul, .site-foot ul) { list-style: none; padding: 0 }
 .links { display: flex; flex-wrap: wrap; gap: .15rem 1rem; line-height: 1.625rem }
+/* These boxes are never narrower than their longest word, unless it may break anywhere. Numbers and times beside it stay whole. */
+:is(.site-links, .site-foot, .links, .people, .tick, .facet > summary, .chapters a, .field--back, .comment-head, .turn-head b, .prose :is(h2, h3, h4) a, .sheet--plain :is(h2, h3, h4) a) { overflow-wrap: anywhere }
+.tick small { overflow-wrap: break-word }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 .skip-link { position: absolute; z-index: 9; top: -4rem; left: 0; padding: .6rem 1rem; background: var(--entry); color: var(--paper); font-family: var(--sans) }

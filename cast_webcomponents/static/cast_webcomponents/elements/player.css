@@ -38,7 +38,7 @@
 :host button { margin: 0; border: 0; border-radius: 0; font: 1.1875rem/1.2 var(--_label); cursor: pointer }
 :host .label { display: block; color: var(--_ink); font: .875rem/1.25 var(--_label); letter-spacing: .01em }
 
-:host .title { padding: .5rem var(--_pad); border-bottom: 1px solid var(--_ink) }
+:host .title { overflow-wrap: anywhere; padding: .5rem var(--_pad); border-bottom: 1px solid var(--_ink) }
 :host .title a { font: 1.375rem/1.2 var(--_serif) }
 :host([bare]) .title { display: none }
 
