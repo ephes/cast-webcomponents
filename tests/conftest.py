@@ -38,7 +38,7 @@ def written_post(podcast):
     """A post with a picture and a gallery in the same podcast."""
     blog, _episode, _audio = podcast
     body = devdata.add_image_to_body(body=devdata.create_python_body())
-    body = devdata.add_gallery_to_body(body=body, gallery=devdata.create_gallery(images=[devdata.create_image()]))
+    body = devdata.add_gallery_to_body(body=body, images=[devdata.create_image()])
     return devdata.create_post(blog=blog, body=json.dumps(body), num=7)
 
 
