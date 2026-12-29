@@ -25,13 +25,14 @@ class Website:
     """``address`` is where it answers; ``delay`` slows down the pages, in seconds.
 
     ``cut`` is the byte of a recording at which the line breaks. Only its last bytes, where Safari looks
-    for the end of the file, can still be had.
+    for the end of the file, can still be had. With ``silent`` nothing can be had after the break.
     """
 
     def __init__(self) -> None:
         self.address = ""
         self.delay = 0.0
         self.cut: int | None = None
+        self.silent = False
 
 
 @contextmanager
@@ -62,7 +63,8 @@ def serve() -> Iterator[Website]:
             if match := re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", "")):
                 first, last = int(match[1]), min(int(match[2] or len(body)), len(body) - 1)
                 headers["Content-Range"] = f"bytes {first}-{last}/{len(body)}"
-                if website.cut and body.startswith(b"RIFF") and first < len(body) - 20_000 and last >= website.cut:
+                tail = first >= len(body) - 20_000 and not website.silent
+                if website.cut and headers["Content-Type"].startswith("audio/") and not tail and last >= website.cut:
                     return self.break_off(headers, body[first : website.cut], last + 1 - first)
                 self.answer(206, headers, body[first : last + 1])
             else:

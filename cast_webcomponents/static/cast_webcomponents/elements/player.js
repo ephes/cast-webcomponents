@@ -119,6 +119,8 @@ const fill = (markup, values) =>
 // Safari gives up on a broken connection without an "error", and may even say "playing" then. So many
 // milliseconds in which no data comes and the recording stands still count as one.
 const PATIENCE = 20000;
+// Or it says "ended" where the data ends. So many seconds before the real end that is a broken line too.
+const ENDING = 15;
 
 /* ---- The deck: one <audio> for all players of a page. Tells them with a "change" event. ---- */
 
@@ -130,6 +132,8 @@ class Deck extends EventTarget {
   #pending = null;
   // The files to try if the present one fails. None once it has played: then the reader decides.
   #others = [];
+  // The longest duration the browser has told of the file: Safari cuts it down when the line breaks.
+  #length = 0;
   #timer;
   #saved = 0;
 
@@ -138,6 +142,9 @@ class Deck extends EventTarget {
     const { audio } = this;
     audio.preload = "none";
     const on = (name, listener) => audio.addEventListener(name, listener);
+    on("durationchange", () => {
+      if (Number.isFinite(audio.duration)) this.#length = Math.max(this.#length, audio.duration);
+    });
     on("loadedmetadata", () => {
       if (this.#pending !== null) {
         audio.currentTime = this.#pending >= audio.duration - 5 ? 0 : this.#pending;
@@ -157,6 +164,10 @@ class Deck extends EventTarget {
     on("progress", () => this.#wait());
     on("error", () => this.item && this.#fail());
     on("ended", () => {
+      if (!this.#finished) {
+        this.#others = [];
+        return this.#fail();
+      }
       store.set(positionKey(this.item.key), null);
       this.#changed("paused");
     });
@@ -178,8 +189,12 @@ class Deck extends EventTarget {
   }
 
   get position() { return this.#pending ?? this.audio.currentTime; }
-  get duration() { return (Number.isFinite(this.audio.duration) && this.audio.duration) || this.item?.seconds || 0; }
+  get duration() { return this.#length || this.item?.seconds || 0; }
   get running() { return this.state === "playing" || this.state === "loading"; }
+  get #finished() {
+    const length = Math.min(this.duration, this.item?.seconds || Infinity);
+    return this.audio.ended && this.audio.currentTime >= length - ENDING;
+  }
 
   start(item, at) {
     if (this.item?.key !== item.key) this.#load(item, at ?? savedPosition(item.key));
@@ -200,7 +215,8 @@ class Deck extends EventTarget {
   seek(seconds) {
     const limit = this.duration;
     const target = Math.max(0, limit ? Math.min(seconds, limit - 0.1) : seconds);
-    if (this.audio.readyState >= 1) {
+    // After a failure only the next try knows the whole file again.
+    if (this.audio.readyState >= 1 && this.state !== "error") {
       this.audio.currentTime = target;
       this.#pending = null;
     } else {
@@ -243,6 +259,7 @@ class Deck extends EventTarget {
   #open([source, ...others], at) {
     this.#others = others;
     this.#pending = at;
+    this.#length = 0;
     this.audio.src = source.src;
   }
 
@@ -265,7 +282,7 @@ class Deck extends EventTarget {
   }
 
   #save() {
-    if (!this.item || this.#pending !== null || this.audio.ended) return;
+    if (!this.item || this.#pending !== null || this.#finished) return;
     this.#saved = this.audio.currentTime;
     if (this.#saved > 5) store.set(positionKey(this.item.key), String(Math.floor(this.#saved)));
   }

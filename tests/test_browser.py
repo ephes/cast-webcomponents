@@ -29,6 +29,11 @@ def silence(seconds):
     return ContentFile(file.getvalue(), "silence.wav")
 
 
+def silent_mp3(seconds):
+    """Empty frames of 26 milliseconds, 16 kB for a second."""
+    return ContentFile(bytes.fromhex("fffb9000").ljust(417, b"\0") * (seconds * 44100 // 1152), "silence.mp3")
+
+
 @pytest.fixture
 def site(podcast, settings):
     """A podcast with two long episodes and enough posts for two pages of a list."""
@@ -273,6 +278,55 @@ def test_the_line_breaks_while_it_plays(files, page, site, start):
     play(page)
     assert stopped - 1 <= position(page) < stopped + 5
     assert source(page) == files[0].name
+
+
+@pytest.fixture
+def mp3(site):
+    """The file of the episode is an MP3: Safari tells its broken line as the end, and calls that its duration."""
+    audio = Audio.objects.get(title="Test audio")
+    audio.mp3 = silent_mp3(LENGTH)
+    audio.save(duration=False, cache_file_sizes=False)
+
+
+def kept(page):
+    """The remembered place of the recording."""
+    return page.evaluate("Number(Object.entries(localStorage).find(([key]) => key.startsWith('cast-position-'))?.[1])")
+
+
+@pytest.mark.parametrize("jump", [0, 30])
+def test_a_broken_line_is_not_the_end(mp3, page, site, jump):
+    site.cut, site.silent = 195 * 16000, True
+    page.clock.install()
+    page.goto(f"{site.episode}&t=190")
+    play(page)
+    page.evaluate(f"{DECK}.audio.addEventListener('ended', () => {{ window.ended = true }})")
+    # Safari tries for a while. Chrome waits longer than the player does.
+    page.wait_for_function(f"window.ended || {DECK}.state === 'loading'", timeout=20000)
+    if not page.evaluate("window.ended"):
+        page.clock.fast_forward(21000)
+    failed(page)
+    stopped = position(page)
+    assert 190 < stopped < 200
+    assert abs(kept(page) - stopped) <= 6
+    # The slider still knows the whole recording.
+    expect(page.locator(f"{PLAYER} [data-duration]")).to_have_text(re.compile("^(9:5|10:0)"))
+    site.cut = None
+    if jump:
+        page.locator(f"{PLAYER} [data-act=forward]").click()
+    play(page)
+    assert stopped + jump - 1 <= position(page) < stopped + jump + 5
+
+
+def test_the_end_forgets_the_place(mp3, page, site):
+    page.goto(f"{site.episode}&t={LENGTH - 8}")
+    play(page)
+    assert kept(page) > LENGTH - 20
+    expect(page.locator(PLAYER)).to_have_attribute("state", "paused", timeout=15000)
+    assert page.evaluate(f"{DECK}.audio.ended")
+    page.evaluate("dispatchEvent(new Event('pagehide'))")
+    assert page.evaluate("!Object.keys(localStorage).some(key => key.startsWith('cast-position-'))")
+    play(page)
+    assert position(page) < 5
 
 
 # Pages

@@ -13,7 +13,8 @@
 - If an audio file is missing or damaged, the player goes on with the next format
   at the same place. If none can be played, or the connection breaks later, it
   says so, and play tries again from where it stopped. This also happens after
-  20 seconds without any data.
+  20 seconds without any data, and when Safari reports a broken connection as the
+  end of the recording: the player no longer forgets the place then.
 - Going to the next page keeps the keyboard's place, and the address and
   description in the head are those of the page that is shown. A slow page
   announces itself with a line at the top.
