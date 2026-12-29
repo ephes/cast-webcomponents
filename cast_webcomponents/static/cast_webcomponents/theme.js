@@ -39,7 +39,12 @@ const keepPreview = (url) => {
 // are, with everything opened and typed, and return when the reader does.
 const KEPT_SHEETS = 10;
 const kept = new Map();
+// How far down the reader was. This also outlives a reload.
+const PLACES = "cast-places";
 const places = new Map();
+try {
+  for (const [number, place] of JSON.parse(sessionStorage.getItem(PLACES)) ?? []) places.set(number, place);
+} catch { /* no storage: back leads to the top of a page after a reload */ }
 let entry = history.state?.cast ?? Date.now();
 // The entry whose sheet is on the screen. While the page of another entry loads, it is the older one.
 let shown = entry;
@@ -54,6 +59,18 @@ const remember = (url, { replace = false } = {}) => {
   shown = entry;
 };
 
+// What the head says about this one page. The rest of it, such as styles and scripts, stays.
+const ABOUT_PAGE =
+  "link:is([rel=canonical], [rel=alternate], [rel=webmention]), script[type='application/ld+json'], " +
+  "meta:is([name], [property]):not([name=viewport], [name=color-scheme])";
+
+// The keyboard and screen readers go on here.
+const focus = (element, options) => {
+  if (!element) return;
+  if (element.tabIndex < 0) element.tabIndex = -1;
+  element.focus(options);
+};
+
 class CastPages extends HTMLElement {
   #request = null;
 
@@ -63,6 +80,9 @@ class CastPages extends HTMLElement {
     document.addEventListener("click", (event) => this.#follow(event));
     addEventListener("popstate", (event) => this.#travel(event.state?.cast));
     addEventListener("scroll", () => places.set(entry, scrollY), { passive: true });
+    addEventListener("pagehide", () => {
+      try { sessionStorage.setItem(PLACES, JSON.stringify([...places])); } catch { /* see above */ }
+    });
   }
 
   #follow(event) {
@@ -91,12 +111,12 @@ class CastPages extends HTMLElement {
       return;
     }
     scrollTo(0, 0);
-    // Tell keyboard and screen reader users where they are.
-    const heading = $("h1", this);
-    if (heading) {
-      heading.tabIndex = -1;
-      heading.focus({ preventScroll: true });
-    }
+    this.#focusTitle();
+  }
+
+  // Tell keyboard and screen reader users where they are.
+  #focusTitle() {
+    focus($("h1", this) ?? $("main", this), { preventScroll: true });
   }
 
   // Back and forward.
@@ -117,11 +137,20 @@ class CastPages extends HTMLElement {
     kept.delete(number);
     this.#show(page);
     shown = number;
+    // Where the reader was, such as the link that led away.
+    page.focus?.focus({ preventScroll: true });
+    if (!this.contains(document.activeElement)) this.#focusTitle();
     scrollTo(0, place);
   }
 
   #keep() {
-    kept.set(shown, { sheet: $(".sheet", this), title: document.title, links: $$(".site-links > *") });
+    kept.set(shown, {
+      sheet: $(".sheet", this),
+      title: document.title,
+      about: $$(ABOUT_PAGE, document.head),
+      links: $$(".site-links > *"),
+      focus: this.contains(document.activeElement) ? document.activeElement : null,
+    });
     if (kept.size > KEPT_SHEETS) kept.delete(kept.keys().next().value);
   }
 
@@ -135,7 +164,10 @@ class CastPages extends HTMLElement {
       const response = await fetch(url, { signal: request.signal });
       const page = response.headers.get("Content-Type")?.includes("text/html") && parse(await response.text());
       const sheet = page && $("cast-pages > .sheet", page);
-      if (sheet) return { sheet, address: new URL(response.url), title: page.title, links: $$(".site-links > *", page) };
+      if (sheet) {
+        const [about, links] = [$$(ABOUT_PAGE, page.head), $$(".site-links > *", page)];
+        return { sheet, address: new URL(response.url), title: page.title, about, links };
+      }
       // Another theme, a page of the site without a sheet, or a file.
       location.assign(url);
     } catch (error) {
@@ -147,8 +179,10 @@ class CastPages extends HTMLElement {
     return null;
   }
 
-  #show({ sheet, title, links }) {
+  #show({ sheet, title, about, links }) {
     document.title = title;
+    for (const old of $$(ABOUT_PAGE, document.head)) old.remove();
+    document.head.append(...about);
     if (sheet.lang) root.lang = sheet.lang;
     $(".site-links")?.replaceChildren(...links);
     for (const menu of $$("cast-menu details[open]")) menu.open = false;
@@ -206,7 +240,11 @@ class CastSearch extends HTMLElement {
         if (!done) return;
         // The link is gone. The keyboard goes on where the same choice is now.
         if (field) $(`.${field} :is(summary, a)`, this)?.focus({ preventScroll: true });
-        else $("#paging-area").scrollIntoView();
+        else {
+          const list = $("#paging-area", this);
+          list.scrollIntoView();
+          focus(list, { preventScroll: true });
+        }
       });
     }
   }
@@ -237,6 +275,8 @@ class CastSearch extends HTMLElement {
       if (facets) $("#facets", this).replaceWith(facets);
       $("#paging-area", this).replaceChildren(...part.body.childNodes);
       remember(url, options);
+      // The answer does not say what the address of this list is for others. The old one is wrong now.
+      for (const old of $$("link[rel=canonical], meta[property='og:url']", document.head)) old.remove();
       return true;
     } catch (error) {
       if (error.name !== "AbortError") location.assign(url);
@@ -379,7 +419,11 @@ class CastComments extends HTMLElement {
       const page = parse(await response.text());
       const updated = $("cast-comments", page);
       if (response.ok && updated) {
+        const before = new Set($$(".comment", this).map(({ id }) => id));
         this.replaceWith(updated);
+        // The new comment, or the note that it waits for approval.
+        const added = $$(".comment", updated).find(({ id }) => !before.has(id));
+        focus(added ?? $("[role=status], #comments-title", updated));
         return;
       }
       const found = $$(".errorlist li", page).map((item) => item.textContent.trim());
@@ -410,7 +454,11 @@ class CastComments extends HTMLElement {
     // The new form is empty; what the reader had begun to write stays.
     const typed = this.#form;
     const name = typed && $("[data-reply-name]", typed).textContent;
+    // A deleted comment is gone: then the one after it, or before it.
+    const near = [comment, comment.nextElementSibling, comment.previousElementSibling];
     this.replaceWith(updated);
+    const next = near.map((element) => element && document.getElementById(element.id)).find(Boolean);
+    focus(next ?? $("#comments-title", updated), { preventScroll: true });
     const form = updated.#form;
     if (!typed || !form) return;
     for (const field of $$("input:not([type=hidden]), textarea", typed)) form.elements[field.name].value = field.value;

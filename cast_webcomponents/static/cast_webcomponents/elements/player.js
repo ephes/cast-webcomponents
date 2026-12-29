@@ -178,7 +178,8 @@ class Deck extends EventTarget {
 
   play() {
     if (this.state === "error") this.#load(this.item, this.position);
-    this.#changed("loading");
+    // While it runs, no "playing" event would come to end the loading.
+    if (this.audio.paused) this.#changed("loading");
     this.audio.play().catch((error) => {
       // A newer load or pause interrupts play(); only a real failure is worth a message.
       if (error.name !== "AbortError") this.#changed(error.name === "NotAllowedError" ? "paused" : "error");
@@ -249,6 +250,12 @@ const deck = (globalThis[Symbol.for("cast.deck")] ??= new Deck());
 class Transport extends HTMLElement {
   #seeking = false;
   #listener = () => this.render();
+  // A slider that is back where it was tells no "change". One that has moved tells it first.
+  #release = () => setTimeout(() => {
+    if (!this.#seeking) return;
+    this.#letGo();
+    this.render();
+  });
   #language = "";
   texts = TEXTS.en;
 
@@ -274,6 +281,11 @@ class Transport extends HTMLElement {
     deck.removeEventListener("change", this.#listener);
   }
 
+  #letGo() {
+    this.#seeking = false;
+    for (const name of ["pointerup", "pointercancel"]) removeEventListener(name, this.#release);
+  }
+
   $(selector) { return this.shadowRoot.querySelector(selector); }
 
   #listen(root) {
@@ -286,14 +298,18 @@ class Transport extends HTMLElement {
     });
     root.addEventListener("input", ({ target }) => {
       if (!target.matches("[data-seek]")) return;
-      this.#seeking = true;
+      if (!this.#seeking) {
+        this.#seeking = true;
+        for (const name of ["pointerup", "pointercancel"]) addEventListener(name, this.#release);
+      }
       target.style.setProperty("--played", `${(target.value / target.max) * 100}%`);
       this.$("[data-time]").textContent = clock(target.value);
     });
     root.addEventListener("change", ({ target }) => {
       if (target.matches("[data-seek]")) {
-        this.#seeking = false;
-        this.moveTo(Number(target.value));
+        const seconds = Number(target.value);
+        this.#letGo();
+        this.moveTo(seconds);
       } else if (target.matches("[data-rate]")) {
         deck.setRate(Number(target.value));
       }
@@ -312,7 +328,7 @@ class Transport extends HTMLElement {
     const slider = this.$("[data-seek]");
     if (!slider) return;
     const { position, duration } = this;
-    if (!(this.#seeking && slider === this.shadowRoot.activeElement)) {
+    if (!this.#seeking) {
       if (duration) slider.max = Math.floor(duration);
       slider.value = Math.floor(position);
       slider.style.setProperty("--played", `${duration ? Math.min(100, (position / duration) * 100) : 0}%`);
@@ -337,6 +353,11 @@ class CastPlayer extends Transport {
       this.#at = Number(new URLSearchParams(location.search).get("t")) || undefined;
     }
     this.#placed = true;
+    // The reader has followed a link to a place in what is already in the player.
+    if (this.active && this.#at !== undefined) {
+      deck.seek(this.#at);
+      this.#at = undefined;
+    }
     super.connectedCallback();
   }
 

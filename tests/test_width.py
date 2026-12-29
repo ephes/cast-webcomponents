@@ -13,7 +13,6 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template.loader import render_to_string
 from django.urls import reverse
 from PIL import Image as Picture
-from playwright.sync_api import sync_playwright
 from wagtail.images.models import Image
 
 ORIGIN = "http://testserver"
@@ -86,7 +85,7 @@ def pages(client, podcast):
     return pages
 
 
-def test_no_page_is_wider_than_its_window(pages):
+def test_no_page_is_wider_than_its_window(pages, browsers):
     html = {address: text for address, text in pages.values()}
 
     def answer(route):
@@ -103,18 +102,14 @@ def test_no_page_is_wider_than_its_window(pages):
             route.abort()  # Pictures too: Safari goes wrong while they are not there yet.
 
     too_wide = {}
-    with sync_playwright() as playwright:
-        if not Path(playwright.webkit.executable_path).exists():
-            pytest.skip("needs WebKit: uv run playwright install webkit")
-        browser = playwright.webkit.launch()
-        page = browser.new_page()
-        page.route("**/*", answer)
-        for name, (address, _text) in pages.items():
-            for width in WIDTHS:
-                page.set_viewport_size({"width": width, "height": 900})
-                page.goto(ORIGIN + address)
-                assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--ink')"), name
-                if found := page.evaluate(TOO_WIDE):
-                    too_wide[f"{name} at {width}"] = found
-        browser.close()
+    page = browsers("webkit").new_page()
+    page.route("**/*", answer)
+    for name, (address, _text) in pages.items():
+        for width in WIDTHS:
+            page.set_viewport_size({"width": width, "height": 900})
+            page.goto(ORIGIN + address)
+            assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--ink')"), name
+            if found := page.evaluate(TOO_WIDE):
+                too_wide[f"{name} at {width}"] = found
+    page.close()
     assert not too_wide

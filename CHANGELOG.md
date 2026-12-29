@@ -8,7 +8,13 @@
 - Custom elements that also work on other pages: `cast-player`, `cast-dock`,
   `cast-timeline`, `cast-gallery` and `cast-stamp`. Episode pages offer the code
   to put their player elsewhere.
-- One player for the whole site that keeps running between pages.
+- One player for the whole site that keeps running between pages. A link to a
+  time (`?t=`) moves it there as well if that episode is already running.
+- Going to the next page keeps the keyboard's place, and the address and
+  description in the head are those of the page that is shown. A slow page
+  announces itself with a line at the top.
+- Pictures, videos and embedded pages below the first screen load when the
+  reader gets near them.
 - Comments with replies, and changing and deleting one's own.
 - Light and dark appearance, English and German.
 - Reading, searching, filtering, commenting and listening work without

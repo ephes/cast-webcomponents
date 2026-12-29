@@ -5,7 +5,6 @@ from html import unescape
 from typing import Any
 from urllib.parse import urlencode, urljoin, urlsplit
 
-from cast import appsettings
 from cast.blog_index import public_posts
 from cast.follow_links import get_follow_links
 from cast.models import Episode
@@ -222,7 +221,7 @@ def cast_webcomponents_description(context: Context) -> str:
 
 @register.simple_tag
 def cast_webcomponents_entry(page: Any) -> dict[str, Any]:
-    """The facts of a post that its template does not get: episode number, duration, categories and tags."""
+    """The facts of a post that its template does not get: its audio, episode number and duration."""
     page = getattr(page, "specific", page)
     audio = getattr(page, "podcast_audio", None)
     seconds = _seconds(audio)
@@ -243,7 +242,12 @@ def cast_webcomponents_terms(page: Any) -> list[dict[str, str]]:
     return [{"name": term.name, "query": urlencode({facet: term.slug})} for facet, term in terms]
 
 
-IMAGE = re.compile(r"<img\b(?![^>]*\bloading=)")
+# Tags with what is in their quotes; comments, scripts and styles are passed over as a whole.
+MEDIA = re.compile(
+    r"""<!--.*?-->|<(script|style)\b.*?</\1\s*>|<(?P<name>img|video|iframe)\b(?P<rest>(?:[^>"']|"[^"]*"|'[^']*')*)""",
+    re.IGNORECASE | re.DOTALL,
+)
+LOADING = re.compile(r"\sloading\s*=", re.IGNORECASE)
 # The width django-cast gives for pictures on phones. The text of this theme is narrower: the window less
 # 3.1rem. Three quarters of that are given, because browsers take the next larger file: at 2 or 3 pixels
 # per point nobody sees the difference, and the first picture is there much sooner.
@@ -322,6 +326,11 @@ def name_picture_links(html: str) -> str:
     return LINK.sub(named, html)
 
 
+def has_player(context: Context) -> bool:
+    """Whether a player stands above the text, so that no picture of the text is on the first screen."""
+    return bool(getattr(getattr(context["page"], "specific", context["page"]), "podcast_audio", None))
+
+
 def first_pictures_from_the_site(context: Context, block: Any, html: str) -> str:
     """On the page of a post, take the picture on the first screen and the posters of videos from the site itself.
 
@@ -339,17 +348,19 @@ def first_pictures_from_the_site(context: Context, block: Any, html: str) -> str
         return page_pictures.place_pictures(html, posters=found["posters"])
     if "phone" in found:
         return html
-    found["phone"] = "" if cast_webcomponents_entry(page)["audio"] else page_pictures.phone_picture(page)
+    found["phone"] = "" if has_player(context) else page_pictures.phone_picture(page)
     return page_pictures.place_pictures(html, phone_picture=found["phone"])
 
 
 @register.simple_tag(takes_context=True)
 def cast_webcomponents_block(context: Context, block: Any) -> str:
-    """Render a block of the body; pictures below the first screen load when the reader gets near them.
+    """Render a block of the body; what is below the first screen loads when the reader gets near it.
 
     The first picture of a page is probably its largest element, so it comes
-    first instead. django-cast's image block has no say in this, and sites may
-    override its template, so the attributes are added to the finished markup.
+    first instead. So does the poster of a video that nothing else stands above.
+    Embedded pages always wait: they bring scripts and pictures of their own.
+    django-cast's blocks have no say in this, and sites may override their
+    templates, so the attributes are added to the finished markup.
     """
     html = (
         str(block.render_as_block(context=context.flatten())) if hasattr(block, "render_as_block") else escape(block)
@@ -357,11 +368,25 @@ def cast_webcomponents_block(context: Context, block: Any) -> str:
     html = first_pictures_from_the_site(context, block, name_picture_links(html))
     # In a list only the first entry can hold it.
     above = context.get("render_detail") or context.get("first_entry")
-    seen = context.render_context.setdefault(IMAGE, [not above])
+    seen = context.render_context.setdefault(MEDIA, {"img": not above, "any": not above})
 
     def attributes(match: re.Match[str]) -> str:
-        first, seen[0] = not seen[0], True
-        return match[0] + (' fetchpriority="high"' if first else ' loading="lazy" decoding="async"')
+        name = (match["name"] or "").lower()
+        if not name:
+            return match[0]
+        first = not seen["any"]
+        if name != "iframe":
+            seen["any"] = True
+        if LOADING.search(match["rest"]):
+            return match[0]
+        # Before the address, or the browser may ask for it first.
+        tag = f"<{match['name']}"
+        if name == "img":
+            first, seen["img"] = not seen["img"], True
+            return tag + (' fetchpriority="high"' if first else ' loading="lazy" decoding="async"') + match["rest"]
+        if name == "video" and first and not (context.get("render_detail") and has_player(context)):
+            return match[0]
+        return f'{tag} loading="lazy"{match["rest"]}'
 
     title = 1 if context.get("render_detail") else 2
     html = headings_below(title, html, context.render_context.setdefault(HEADING, []))
@@ -369,7 +394,7 @@ def cast_webcomponents_block(context: Context, block: Any) -> str:
     # A listing that scrolls sideways has to be reachable with the keyboard.
     html = html.replace('<div class="highlight">', '<div class="highlight" tabindex="0">')
     html = PHONE_WIDTH.sub(r"min(\1, calc(75vw - 2.3rem))", html)
-    return mark_safe(IMAGE.sub(attributes, html))
+    return mark_safe(MEDIA.sub(attributes, html))
 
 
 # Audio
@@ -382,11 +407,6 @@ def clock(seconds: float | int | None) -> str:
     minutes, rest = divmod(int(seconds), 60)
     hours, minutes = divmod(minutes, 60)
     return f"{hours}:{minutes:02d}:{rest:02d}" if hours else f"{minutes}:{rest:02d}"
-
-
-@register.filter
-def cast_webcomponents_clock(value: Any) -> str:
-    return clock(value)
 
 
 def _seconds(audio: Any) -> int | None:
@@ -671,8 +691,3 @@ def cast_webcomponents_scripts() -> list[str]:
 def cast_webcomponents_theme_name(slug: str) -> str:
     """How themes without a configured name appear in the menu."""
     return "Web Components" if slug == THEME else slug
-
-
-@register.simple_tag
-def cast_webcomponents_page_size() -> int:
-    return int(appsettings.POST_LIST_PAGINATION)

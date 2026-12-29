@@ -226,6 +226,8 @@ cast-menu, cast-appearance, cast-copy, cast-share { display: contents }
 a, button.link { color: inherit; text-decoration: underline 1px var(--ink); text-underline-offset: .18em }
 :is(a, button.link):hover { background: var(--blank); text-decoration-thickness: 2px }
 :focus-visible { outline: 3px solid var(--entry); outline-offset: 2px }
+/* These only tell the keyboard where to go on. */
+:is(main, #paging-area):focus { outline: 0 }
 /* Fields and bars that fill their place show the focus inside. */
 :is(.masthead, .links--large) :focus-visible, summary:focus-visible, .field > button:focus-visible { outline-offset: -4px }
 :is(.field > button, .site-links [aria-current]):focus-visible { outline-color: var(--paper); outline-offset: -6px }
@@ -513,8 +515,6 @@ html[data-dock] body { padding-bottom: 4.5rem }
   line-height: 1.02;
 }
 :is(code, kbd, samp, pre) { font-family: var(--mono); font-size: .84em }
-.prose :is(iframe, video) { display: block; width: 100% }
-.prose iframe { height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--ink) }
 .post > .body { max-width: var(--measure); margin-top: 2.5rem }
 
 /* A picture is glued into its field. */
@@ -621,7 +621,19 @@ html[data-dock] body { padding-bottom: 4.5rem }
 .field--error > .label { display: inline-block; margin: .5rem 0 1rem; padding: .35em .6em .3em; border: 3px solid; color: var(--stamp); font-size: 1.75rem; line-height: 1; text-transform: uppercase; rotate: -4deg }
 .nobr { white-space: nowrap }
 
-/* While the server works on it, the list waits. */
+/* While the server works on it, the list waits. A page that takes longer than a moment draws its first rule. */
+
+cast-pages[aria-busy]::before {
+  content: "";
+  position: fixed;
+  z-index: 8;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--entry);
+  transform-origin: 0 0;
+  animation: draw 8s cubic-bezier(.1, .7, .3, 1) .2s backwards;
+}
+@keyframes draw { from { transform: scaleX(0) } }
 
 #paging-area { transition: opacity .2s .15s }
 cast-search[aria-busy] #paging-area { opacity: .55 }
@@ -676,6 +688,7 @@ cast-search[aria-busy] #paging-area { opacity: .55 }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important }
+  cast-pages[aria-busy]::before { animation: draw 1ms .2s backwards !important } /* appears, still only for slow pages */
 }
 @media (forced-colors: active) {
   .tick::after, .chapters a::after { forced-color-adjust: none; background: ButtonText }

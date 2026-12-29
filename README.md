@@ -156,7 +156,7 @@ Elsewhere the element creates the same markup itself.
 ## Development
 
 ```shell
-just install        # uv sync, and WebKit for the tests
+just install        # uv sync, and the engines of Chrome and Safari for the tests
 just check          # lint, translations, tests
 just example-seed   # example podcast with synthetic content (needs ffmpeg)
 just example-run    # http://localhost:8000/ground-loop/

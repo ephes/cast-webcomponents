@@ -3,6 +3,7 @@ import json
 import pytest
 from cast import devdata
 from cast.models import Audio, ChapterMark, Contributor, EpisodeContributor
+from playwright.sync_api import sync_playwright
 from wagtail.models import Site
 
 
@@ -40,3 +41,19 @@ def written_post(podcast):
     body = devdata.add_image_to_body(body=devdata.create_python_body())
     body = devdata.add_gallery_to_body(body=body, gallery=devdata.create_gallery(images=[devdata.create_image()]))
     return devdata.create_post(blog=blog, body=json.dumps(body), num=7)
+
+
+@pytest.fixture(scope="session")
+def browsers():
+    """The engines the tests ask, started once. One that is not installed is an error: ``just install`` gets it."""
+    with sync_playwright() as playwright:
+        started = {}
+
+        def start(name):
+            if name not in started:
+                started[name] = getattr(playwright, name).launch()
+            return started[name]
+
+        yield start
+        for browser in started.values():
+            browser.close()

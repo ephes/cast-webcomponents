@@ -598,3 +598,38 @@ def test_links_to_pictures_without_a_text_get_a_name(link):
 )
 def test_links_with_a_name_keep_it(link):
     assert "Open image" not in rendered_blocks([block_of("image", link)], render_detail=True)[0]
+
+
+def test_videos_and_embedded_pages_below_the_first_picture_load_late():
+    def late(*blocks, **context):
+        found = []
+        for html, source in zip(
+            rendered_blocks([block_of("html", text) for text in blocks], **context), blocks, strict=True
+        ):
+            assert re.sub(r' (loading="lazy"|decoding="async"|fetchpriority="high")', "", html) == source
+            found += [name for name, waits in re.findall(r"<(\w+)( loading=.lazy.)?", html) if waits]
+        return found
+
+    post = {"render_detail": True}
+    episode = {"render_detail": True, "audio": SimpleNamespace(duration=None)}
+    frame, video, image = '<iframe src="a">', '<video poster="b">', '<img src="c">'
+    assert late(frame, video, video, **post) == ["iframe", "video"]
+    assert late(image, video, frame, **post) == ["video", "iframe"]
+    assert late(video, image, image, **post) == ["img"]
+    assert late(video, **episode) == ["video"]
+    # In a list only the first entry can be on the first screen.
+    assert late(video, frame) == ["video", "iframe"]
+    assert late(video, frame, first_entry=True) == ["iframe"]
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<iframe loading="eager" src="a">',
+        """<iframe loading="lazy" srcdoc="<img src='x'>"></iframe>""",
+        '<script>const a = "<img src=x>"</script>',
+        "<!-- <video poster=x> -->",
+    ],
+)
+def test_what_says_how_it_loads_stays(html):
+    assert rendered_blocks([block_of("html", html)], render_detail=True) == [html]
