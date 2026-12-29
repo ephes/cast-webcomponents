@@ -391,7 +391,11 @@ class CastAppearance extends HTMLElement {
 const SIGNATURE_AGE = 60 * 60;
 
 class CastComments extends HTMLElement {
+  // The page of these comments. The reader may be on another one when an answer comes.
+  #address = null;
+
   connectedCallback() {
+    this.#address ??= location.href;
     this.addEventListener("click", this);
     this.addEventListener("submit", this);
   }
@@ -438,6 +442,24 @@ class CastComments extends HTMLElement {
     $("[data-reply-name]", note).textContent = name;
   }
 
+  // Take over the comments as the server has them. This element stays, also while its page waits in the history:
+  // other answers may be on their way to it. So do the forms the reader has begun to fill in, all but the one that
+  // is done. Tells whether the keyboard is still in one of them.
+  #update(updated, done) {
+    const active = document.activeElement;
+    const begun = $$("form", this).filter((form) => {
+      const { defaultValue, value } = form.elements.comment;
+      return form !== done && (form === this.#form || !form.hidden || value !== defaultValue);
+    });
+    for (const form of begun) $(`#${form.id}`, updated)?.replaceWith(form);
+    this.replaceChildren(...updated.childNodes);
+    const parent = this.#form?.elements.parent?.value;
+    if (parent && !$(`#c${parent}`, this)) this.#answer("", "");
+    if (!begun.some((form) => form.contains(active)) || !this.contains(active)) return false;
+    active.focus();
+    return true;
+  }
+
   // The answer is the page with the new comment, or one that says what is wrong.
   async #send(form) {
     const errors = $("[data-form-errors]", form);
@@ -445,27 +467,21 @@ class CastComments extends HTMLElement {
     button.disabled = true;
     errors.hidden = true;
     const sent = new FormData(form);
+    const text = form.elements.comment.value;
     try {
       await this.#renew(form, sent);
       const response = await fetch(form.action, { method: "POST", body: sent });
       const page = parse(await response.text());
       const updated = $("cast-comments", page);
       if (response.ok && updated) {
-        // What the reader has written meanwhile stays, and so does the keyboard's place in it.
-        const [empty, now] = [$("#comment-form", updated), new FormData(form)];
-        if (empty && [...now].some(([name, value]) => sent.get(name) !== value)) {
-          if (now.get("comment") === sent.get("comment")) form.elements.comment.value = "";
-          const active = form.contains(document.activeElement) ? document.activeElement : null;
-          button.disabled = false;
-          empty.replaceWith(form);
-          this.replaceWith(updated);
-          if (active) return active.focus();
-        } else {
-          this.replaceWith(updated);
-        }
+        // What the reader has written meanwhile stays.
+        const more = [...new FormData(form)].some(([name, value]) => sent.get(name) !== value);
+        if (more && form.elements.comment.value === text) form.elements.comment.value = "";
+        button.disabled = false;
+        if (this.#update(updated, more ? null : form)) return;
         // The new comment, or the note that it waits for approval. The address of the answer names it.
-        const added = document.getElementById(`c${new URL(response.url).searchParams.get("c")}`);
-        focus(added ?? $("[role=status]", updated) ?? $("#comments-title", updated));
+        const added = $(`#c${new URL(response.url).searchParams.get("c")}`, this);
+        focus(added ?? $("[role=status]", this) ?? $("#comments-title", this));
         return;
       }
       const found = $$(".errorlist li", page).map((item) => item.textContent.trim());
@@ -482,7 +498,7 @@ class CastComments extends HTMLElement {
   async #renew(form, sent) {
     if (Date.now() / 1000 - Number(sent.get("timestamp")) < SIGNATURE_AGE) return;
     try {
-      const response = await fetch(location.href, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+      const response = await fetch(this.#address, { cache: "no-store", signal: AbortSignal.timeout(15000) });
       const fresh = $("#comment-form", parse(await response.text()))?.elements;
       if (!fresh || ["content_type", "object_pk"].some((name) => fresh[name].value !== sent.get(name))) return;
       for (const name of ["timestamp", "security_hash"]) {
@@ -495,32 +511,34 @@ class CastComments extends HTMLElement {
   // django-cast answers these with JSON; the list then comes from the server again.
   async #change(url, body, element) {
     const comment = element.closest(".comment");
+    const button = $("[type=submit]", element) ?? element;
+    button.disabled = true;
+    const field = element.elements?.comment;
+    const text = field?.value;
     let updated = null;
     try {
       const token = $("[name=csrfmiddlewaretoken]", comment).value;
       const headers = { "X-CSRFToken": token, "X-Requested-With": "XMLHttpRequest" };
       const response = await fetch(url, { method: "POST", body, headers });
-      if (response.ok && (await response.json()).success) {
-        updated = $("cast-comments", parse(await (await fetch(location.href)).text()));
+      const answer = response.ok && (await response.json());
+      if (answer.success) {
+        // What the reader goes on writing is a change to what has been saved now.
+        if (field) element.elements.revision.value = answer.revision;
+        updated = $("cast-comments", parse(await (await fetch(this.#address)).text()));
       }
     } catch { /* reported below */ }
+    button.disabled = false;
+    // Another answer may have renewed the list meanwhile.
+    const now = $(`#${comment.id}`, this);
     if (!updated) {
-      $("[data-change-error]", comment).hidden = false;
+      if (now) $("[data-change-error]", now).hidden = false;
       return;
     }
-    // The new form is empty; what the reader had begun to write stays.
-    const typed = this.#form;
-    const name = typed && $("[data-reply-name]", typed).textContent;
     // A deleted comment is gone: then the one after it, or before it.
-    const near = [comment, comment.nextElementSibling, comment.previousElementSibling];
-    this.replaceWith(updated);
-    const next = near.map((element) => element && document.getElementById(element.id)).find(Boolean);
-    focus(next ?? $("#comments-title", updated), { preventScroll: true });
-    const form = updated.#form;
-    if (!typed || !form) return;
-    for (const field of $$("input:not([type=hidden]), textarea", typed)) form.elements[field.name].value = field.value;
-    const parent = typed.elements.parent?.value;
-    if (parent && document.getElementById(`c${parent}`)) updated.#answer(parent, name);
+    const near = [now, now?.nextElementSibling, now?.previousElementSibling].map((item) => item?.id);
+    if (this.#update(updated, field?.value === text ? element : null)) return;
+    const next = near.map((id) => id && $(`#${id}`, this)).find(Boolean);
+    focus(next ?? $("#comments-title", this), { preventScroll: true });
   }
 }
 

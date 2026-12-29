@@ -5,12 +5,14 @@ import json
 import re
 import time
 import wave
+from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from cast import devdata
 from cast.models import Audio, ChapterMark
+from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django_comments.forms import CommentSecurityForm
 from django_comments.signals import comment_will_be_posted
@@ -40,6 +42,7 @@ def silent_mp3(seconds):
 @pytest.fixture
 def site(podcast, settings):
     """A podcast with two long episodes and enough posts for two pages of a list."""
+    cache.clear()  # it counts the comments from a connection
     settings.POST_LIST_PAGINATION = settings.CAST_POST_LIST_PAGINATION = 5
     blog, episode, audio = podcast
     blog.comments_enabled = True
@@ -50,13 +53,14 @@ def site(podcast, settings):
         recording.duration = timedelta(seconds=LENGTH)
         recording.save(duration=False, cache_file_sizes=False)
     ChapterMark.objects.create(audio=audio, start="00:05:00", title="Third chapter")
-    devdata.create_episode(blog=blog, num=2, podcast_audio=other)
+    second = devdata.create_episode(blog=blog, num=2, podcast_audio=other)
     for number in range(3, 9):
         devdata.create_post(blog=blog, num=number)
     with serve() as website:
         website.list = f"{website.address}{blog.url}?theme=webcomponents"
         website.episode = f"{website.address}{episode.url}?theme=webcomponents"
         website.episode_path = episode.url
+        website.other = f"{website.address}{second.url}?theme=webcomponents"
         yield website
 
 
@@ -709,3 +713,114 @@ def test_comment_after_hours_without_a_connection(page, site):
     page.unroute(pages)
     send(page)
     expect(page.locator(".comment .prose")).to_have_text("Good episode.")
+
+
+def comment_on(page, text):
+    """A comment of the reader's own, with the form empty again."""
+    write(page, text)
+    send(page)
+    comment = page.locator(".comment", has=page.locator(".prose", has_text=text))
+    expect(comment).to_have_count(1)
+    return page.locator(f"#{comment.get_attribute('id')}")
+
+
+def edit(comment, text):
+    comment.get_by_role("button", name="Edit").click()
+    comment.locator("textarea").fill(text)
+
+
+def save(comment):
+    comment.get_by_role("button", name="Save").click()
+
+
+@contextmanager
+def held(page, pattern, answer=None):
+    """The requests to these addresses wait until the end of the block, and this waits for their answers.
+
+    With ``answer`` it waits for that one, which the script asks for next.
+    """
+    routes = []
+    page.route(pattern, routes.append)
+    yield
+    for route in routes:
+        with page.expect_response(answer or route.request.url):
+            route.continue_()
+    page.unroute(pattern)
+    assert routes
+
+
+@pytest.mark.parametrize("action", ["edit", "delete"])
+def test_a_change_is_answered_on_the_next_page(page, site, action):
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto(site.episode)
+    comment = comment_on(page, "Good episode.")
+    target = page.locator("#comment-form [name=object_pk]").input_value()
+    write(page, "For this episode")
+    with held(page, f"**/comments/{action}/**", answer=re.compile("/test-podcast/")):
+        if action == "edit":
+            edit(comment, "Very good episode.")
+            save(comment)
+        else:
+            comment.get_by_role("button", name="Delete").click()
+        follow(page, site.other)
+        expect(page.locator("#comment-form [name=object_pk]")).not_to_have_value(target)
+        write(page, "For the other episode")
+    # The keyboard stays with the reader.
+    page.keyboard.type(".")
+    expect(page.locator("#comment-form [name=comment]")).to_have_value("For the other episode.")
+    page.go_back()
+    expect(page.locator("#comment-form [name=object_pk]")).to_have_value(target)
+    expect(page.locator("#comment-form [name=comment]")).to_have_value("For this episode")
+    expect(page.locator(".comment .prose")).to_have_text(["Very good episode."] if action == "edit" else [])
+    # It still works, and the comment belongs here.
+    send(page)
+    expect(page.locator(".comment .prose").last).to_have_text("For this episode")
+    page.go_forward()
+    expect(page.locator("#comment-form [name=comment]")).to_have_value("For the other episode.")
+    expect(page.locator(".comment")).to_have_count(0)
+
+
+def test_go_on_writing_while_a_change_is_saved(page, site):
+    page.goto(site.episode)
+    comment = comment_on(page, "Good episode.")
+    edit(comment, "Very good episode.")
+    with held(page, "**/comments/edit/**"):
+        save(comment)
+        comment.locator("textarea").fill("Very good episode. And")
+        expect(comment.get_by_role("button", name="Save")).to_be_disabled()
+    expect(comment.locator(".prose")).to_have_text("Very good episode.")
+    page.keyboard.type(" long.")
+    expect(comment.locator("textarea")).to_have_value("Very good episode. And long.")
+    save(comment)
+    expect(comment.locator(".prose")).to_have_text("Very good episode. And long.")
+    expect(comment.locator("textarea")).to_be_hidden()
+
+
+def test_a_change_stays_while_another_comment_is_sent(page, site):
+    page.goto(site.episode)
+    comment = comment_on(page, "Good episode.")
+    edit(comment, "Very good")
+    write(page, "One more thing.")
+    with held(page, "**/comments/post/**"):
+        send(page)
+        comment.locator("textarea").focus()
+    expect(page.locator(".comment")).to_have_count(2)
+    page.keyboard.press("End")
+    page.keyboard.type(" episode.")
+    expect(comment.locator("textarea")).to_have_value("Very good episode.")
+    save(comment)
+    expect(comment.locator(".prose")).to_have_text("Very good episode.")
+
+
+def test_a_change_is_saved_while_another_comment_is_sent(page, site):
+    page.goto(site.episode)
+    comment = comment_on(page, "Good episode.")
+    edit(comment, "Very good episode.")
+    write(page, "One more thing.")
+    with held(page, "**/comments/post/**"):
+        send(page)
+        save(comment)
+        expect(comment.locator(".prose")).to_have_text("Very good episode.")
+        page.locator("#comment-form [name=comment]").fill("And another.")
+    expect(page.locator(".comment .prose")).to_have_text(["Very good episode.", "One more thing."])
+    expect(page.locator("#comment-form [name=comment]")).to_have_value("And another.")

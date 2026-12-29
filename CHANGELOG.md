@@ -29,8 +29,9 @@
   reader gets near them. Embedded pages without a title get one with the
   name of the site they come from.
 - Comments with replies, and changing and deleting one's own. What is written while
-  a comment is being sent stays in the form, and a comment can also be sent from a
-  page that has been open for hours.
+  a comment is being sent or a change is being saved stays in its form, and a
+  comment can also be sent from a page that has been open for hours. Whoever goes
+  to another page before the answer comes finds the right comments on both.
 - Light and dark appearance, English and German.
 - Reading, searching, filtering, commenting and listening work without
   JavaScript.
