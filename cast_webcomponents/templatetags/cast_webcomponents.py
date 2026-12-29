@@ -5,11 +5,13 @@ from html import unescape
 from typing import Any
 from urllib.parse import urlencode, urljoin, urlsplit
 
+from cast import page_pictures
 from cast.blog_index import public_posts
 from cast.follow_links import get_follow_links
 from cast.models import Episode
 from cast.newsletter.mail import enabled_newsletter_site_for, newsletter_template_names
 from cast.player import build_player_payload, build_sources
+from cast.renditions import get_rendition_or_none
 from cast.templatetags.cast_newsletter import newsletter_signup_form
 from django import template
 from django.conf import settings
@@ -26,11 +28,6 @@ from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 
 from ..elements import PATH, shadow_root
-
-try:
-    from cast import page_pictures
-except ImportError:  # an older django-cast: the pictures come from the storage, as before
-    page_pictures = None
 
 THEME = "webcomponents"
 
@@ -219,6 +216,20 @@ def cast_webcomponents_description(context: Context) -> str:
     return ""
 
 
+COVER_SPECS = ("fill-320x320|format-webp", "fill-640x640|format-webp")
+
+
+@register.simple_tag
+def cast_webcomponents_covers(page: Any) -> list[Any]:
+    """The cover of a blog or podcast in its sizes, the small one first.
+
+    A size that cannot be made is left out, because the page works without it:
+    the original may be broken, or the media storage may not answer.
+    """
+    image = getattr(page, "cover_image", None)
+    return [cover for spec in COVER_SPECS if image and (cover := get_rendition_or_none(image, spec))]
+
+
 @register.simple_tag
 def cast_webcomponents_entry(page: Any) -> dict[str, Any]:
     """The facts of a post that its template does not get: its audio, episode number and duration."""
@@ -355,7 +366,7 @@ def first_pictures_from_the_site(context: Context, block: Any, html: str) -> str
     episode stands above its text, so there the picture is not on the first screen.
     """
     kind = getattr(block, "block_type", None)
-    if page_pictures is None or not context.get("render_detail") or kind not in ("image", "video"):
+    if not context.get("render_detail") or kind not in ("image", "video"):
         return html
     page, found = context["page"], context.render_context.setdefault("page_pictures", {})
     if kind == "video":

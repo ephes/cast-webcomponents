@@ -61,8 +61,8 @@ Content-Security-Policy with `script-src 'self'` is enough.
 If your media files are on another host, such as a CDN, include
 `cast.picture_urls` of django-cast in your URLs. The theme then takes the
 picture a post begins with, and the posters of its videos, from the site itself:
-small copies that phones show sooner. Without these URLs, or with a django-cast
-that does not have them yet, the pictures come from the storage.
+small copies that phones show sooner. Without these URLs the pictures come from
+the storage.
 
 ## Changing the theme in a site
 

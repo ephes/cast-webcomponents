@@ -13,12 +13,15 @@ import pytest
 from cast import devdata
 from cast.models import ChapterMark, Episode, NewsletterSettings
 from cast.models.theme import get_required_template_names, get_template_base_dir_choices
+from django.core.cache import cache
 from django.template import Context, Template, engines
 from django.template.loader import get_template, render_to_string
 from django.urls import reverse
 from django.utils import translation
 from django.utils.safestring import mark_safe
 from django_comments import get_model as get_comment_model
+from wagtail.images import get_image_model
+from wagtail.images.tests.utils import get_test_image_file
 from wagtail.models import PageViewRestriction
 
 import cast_webcomponents
@@ -42,6 +45,21 @@ def element(html: str, pattern: str) -> str:
     match = re.search(pattern, html, re.DOTALL)
     assert match is not None, pattern
     return match[0]
+
+
+@pytest.fixture
+def cover(podcast):
+    """The cover of the podcast, large enough for every size.
+
+    The caches know pictures by their number, which the next test uses again.
+    """
+    blog, _episode, _audio = podcast
+    blog.cover_image = get_image_model().objects.create(title="Cover", file=get_test_image_file(size=(800, 800)))
+    blog.cover_alt_text = "Two microphones"
+    blog.save()
+    cache.clear()
+    yield blog.cover_image
+    cache.clear()
 
 
 def test_theme_is_discovered():
@@ -79,6 +97,32 @@ def test_list_page(client, podcast):
     assert '<meta name="description" content="About the show">' in html
     # A page without a CSRF token can be cached.
     assert "csrfmiddlewaretoken" not in html
+
+
+def test_list_page_shows_the_cover_in_two_sizes(client, podcast, cover):
+    blog, _episode, _audio = podcast
+    small, large = (cover.get_rendition(spec) for spec in theme_tags.COVER_SPECS)
+    tag = element(page_of(client.get(blog.url)), r'<img class="cover"[^>]*>')
+    assert f'src="{small.url}" srcset="{small.url} 320w, {large.url} 640w"' in tag
+    assert 'width="320" height="320" alt="Two microphones"' in tag
+
+
+@pytest.mark.parametrize("stored", [None, *theme_tags.COVER_SPECS])
+def test_list_page_survives_a_storage_that_does_not_answer(client, podcast, cover, monkeypatch, stored):
+    class StorageError(Exception):
+        """Like botocore's errors, no ``OSError``."""
+
+    def fail(*args, **kwargs):
+        raise StorageError("403")
+
+    blog, _episode, _audio = podcast
+    rendition = cover.get_rendition(stored) if stored else None
+    monkeypatch.setattr(cover.file.storage.__class__, "_open", fail)
+    html = page_of(client.get(blog.url))
+    # The size that is there stands in for the other. Without any the page is that of a show without a cover.
+    covers = re.findall(r'<img class="cover" src="([^"]*)" srcset="([^"]*)"', html)
+    assert covers == ([(rendition.url, f"{rendition.url} {rendition.width}w")] if rendition else [])
+    assert ("field--cover" in html) == bool(rendition)
 
 
 def test_only_requests_for_the_list_get_the_fragment(client, podcast):
@@ -543,7 +587,7 @@ VIDEO = '<video poster="/media/poster.jpg"></video>'
 
 def rendered_blocks(blocks, **context):
     source = "{% load cast_webcomponents %}{% for b in blocks %}{% cast_webcomponents_block b %}|{% endfor %}"
-    page = SimpleNamespace(podcast_audio=context.pop("audio", None))
+    page = SimpleNamespace(body=[], podcast_audio=context.pop("audio", None))
     return Template(source).render(Context({"blocks": blocks, "page": page, **context})).split("|")[:-1]
 
 
@@ -563,12 +607,6 @@ def test_lists_and_episodes_keep_their_pictures(small_pictures):
     # The player stands above the text of an episode.
     picture, video = rendered_blocks(blocks, render_detail=True, audio=SimpleNamespace(duration=None))
     assert "/small/" not in picture and "/small/poster.webp" in video
-
-
-def test_pictures_without_the_module_of_django_cast(monkeypatch):
-    monkeypatch.setattr(theme_tags, "page_pictures", None)
-    picture, video = rendered_blocks([block_of("image", PICTURE), block_of("video", VIDEO)], render_detail=True)
-    assert "/media/large.avif" in picture and "/media/poster.jpg" in video
 
 
 @pytest.mark.parametrize(

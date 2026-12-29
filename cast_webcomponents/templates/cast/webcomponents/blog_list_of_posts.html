@@ -1,5 +1,5 @@
 {% extends "./base.html" %}
-{% load i18n wagtailcore_tags wagtailimages_tags cast_webcomponents %}
+{% load i18n wagtailcore_tags cast_webcomponents %}
 
 {% block sheet %}list{% endblock sheet %}
 {% block title %}{{ page.seo_title|default:page.title }}{% endblock title %}
@@ -14,11 +14,10 @@
   {% cast_webcomponents_platforms as platforms %}
   {% cast_webcomponents_follow_links as profiles %}
   <header class="head head--list">
-    {% if page.cover_image %}
+    {% cast_webcomponents_covers page as covers %}
+    {% if covers %}
       <div class="field field--cover">
-        {% image page.cover_image fill-320x320 format-webp as small_cover %}
-        {% image page.cover_image fill-640x640 format-webp as cover %}
-        <img class="cover" src="{{ small_cover.url }}" srcset="{{ small_cover.url }} {{ small_cover.width }}w, {{ cover.url }} {{ cover.width }}w" sizes="(min-width: 40rem) 14rem, 8rem" width="{{ small_cover.width }}" height="{{ small_cover.height }}" alt="{{ page.cover_alt_text }}">
+        <img class="cover" src="{{ covers.0.url }}" srcset="{% for cover in covers %}{{ cover.url }} {{ cover.width }}w{% if not forloop.last %}, {% endif %}{% endfor %}" sizes="(min-width: 40rem) 14rem, 8rem" width="{{ covers.0.width }}" height="{{ covers.0.height }}" alt="{{ page.cover_alt_text }}">
       </div>
     {% endif %}
     <div class="field field--title">

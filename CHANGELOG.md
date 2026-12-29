@@ -20,3 +20,5 @@
 - Light and dark appearance, English and German.
 - Reading, searching, filtering, commenting and listening work without
   JavaScript.
+- The list keeps working when the media storage does not answer while a size of
+  the cover is still missing: it shows the other size, or no cover.
