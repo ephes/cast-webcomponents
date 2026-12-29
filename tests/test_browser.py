@@ -1,6 +1,7 @@
 """What the scripts do, asked in the engines of Chrome and Safari."""
 
 import io
+import json
 import re
 import time
 import wave
@@ -427,6 +428,108 @@ def test_the_place_on_the_page_survives_a_reload(page, site):
     page.go_back()
     page.wait_for_selector("cast-search")
     page.wait_for_function("Math.abs(scrollY - 900) < 60")
+
+
+def test_the_title_in_the_dock_leads_to_the_player_on_the_page(page, site):
+    page.goto(site.episode)
+    play(page)
+    page.locator("#comment-form [name=comment]").fill("What I have begun to write")
+    entries = page.evaluate("history.length")
+    page.locator("cast-dock .title a").click()
+    expect(page.locator(f"{PLAYER} .play")).to_be_in_viewport()
+    assert page.evaluate("document.activeElement.matches('main .player cast-player')")
+    assert page.locator("#comment-form [name=comment]").input_value() == "What I have begun to write"
+    assert page.evaluate("history.length") == entries
+    running(page)
+    # On any other page it is a link to the page of the episode.
+    page.locator(".field--back a").click()
+    page.wait_for_selector("cast-search")
+    page.locator("cast-dock .title a").click()
+    page.wait_for_selector("main .player")
+
+
+def test_the_title_in_the_dock_counts_more_than_a_page_that_still_loads(page, site):
+    page.goto(site.episode)
+    play(page)
+    site.delay = 1
+    page.locator(".field--back a").click()
+    expect(page.locator("cast-pages")).to_have_attribute("aria-busy", "true")
+    page.locator("cast-dock .title a").click()
+    expect(page.locator("cast-pages")).not_to_have_attribute("aria-busy", "true")
+    page.wait_for_timeout(1500)
+    expect(page.locator("main .player")).to_have_count(1)
+
+
+# Lists that open over the page
+
+
+@pytest.mark.parametrize("menu", [".menu--appearance", ".facet"])
+def test_a_menu_closes(page, site, menu):
+    page.goto(site.list)
+    details = page.locator(menu).first
+    summary = details.locator("summary")
+    summary.click()
+    expect(details).to_have_attribute("open", "")
+    if menu == ".menu--appearance":
+        details.get_by_text("Dark").click()
+        expect(details).to_have_attribute("open", "")
+    page.keyboard.press("Escape")
+    expect(details).not_to_have_attribute("open", "")
+    assert page.evaluate("document.activeElement.localName") == "summary"
+    summary.click()
+    expect(details).to_have_attribute("open", "")
+    page.mouse.click(3, 300)
+    expect(details).not_to_have_attribute("open", "")
+
+
+def test_search_on_a_phone_shows_what_it_has_found(page, site):
+    page.goto(site.list)
+    page.locator("#search").fill("Test")
+    button = page.locator(".field--search button")
+    button.click()
+    page.wait_for_url("**search=Test**")
+    # The list is on the screen already.
+    expect(page.locator("cast-search")).not_to_have_attribute("aria-busy", "true")
+    assert page.evaluate("scrollY") == 0
+    page.set_viewport_size({"width": 375, "height": 500})
+    button.click()
+    page.wait_for_function("document.activeElement.id === 'paging-area'")
+    expect(page.locator(".result")).to_be_in_viewport()
+    expect(page.locator(".entry h2").first).to_be_in_viewport()
+
+
+# How the fields lie
+
+
+def test_the_transcript_keeps_off_the_edge_of_its_field(page, site):
+    page.goto(site.episode)
+    page.locator(".transcript-field summary").click()
+    page.wait_for_selector(".transcript-field .turn")
+    left = "selector => document.querySelector(selector).getBoundingClientRect().left"
+    assert page.evaluate(left, ".turn") - page.evaluate(left, ".transcript-field") > 10
+
+
+def test_recordings_and_videos_inside_a_text(page, site, podcast):
+    blog, _episode, audio = podcast
+    body = devdata.add_audio_to_body(body=devdata.create_python_body(), audio=audio)
+    body = devdata.add_video_to_body(body=body, video=devdata.create_video(user=audio.user))
+    post = devdata.create_post(blog=blog, body=json.dumps(body), num=20)
+    page.route("**/*.mp4", lambda route: route.abort())
+    page.goto(f"{site.address}{post.url}?theme=webcomponents")
+    boxes = """selector => [...document.querySelectorAll(selector)].map(element => {
+      const { top, bottom, width, height } = element.getBoundingClientRect()
+      return { top, bottom, width, height }
+    })"""
+    # The chapters hang on the player.
+    [player], [chapters] = page.evaluate(boxes, ".body .player"), page.evaluate(boxes, ".body .chapters")
+    assert abs(player["bottom"] - chapters["top"]) < 1
+    # The distances between the points of a text are not for them.
+    page.locator(".body .chapters summary").click()
+    margins = "all => all.map(item => getComputedStyle(item).marginTop)"
+    assert set(page.locator(".body :is(.chapters, .downloads) li").evaluate_all(margins)) == {"0px"}
+    # A video that is not there yet has the room of a usual one.
+    [video] = page.evaluate(boxes, "video")
+    assert abs(video["width"] / video["height"] - 16 / 9) < 0.02
 
 
 # The keyboard goes on where the reader is

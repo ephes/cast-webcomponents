@@ -8,7 +8,7 @@
         <button type="submit">{% translate "Search" %}</button>
       </div>
       {% if request.GET.theme %}<input type="hidden" name="theme" value="{{ request.GET.theme }}">{% endif %}
-      {% include "./_facets.html" %}
+      <cast-menu>{% include "./_facets.html" %}</cast-menu>
     </form>
   </search>
 {% endif %}

@@ -20,6 +20,11 @@
 - Going to the next page keeps the keyboard's place, and the address and
   description in the head are those of the page that is shown. A slow page
   announces itself with a line at the top.
+- The title in the bar at the bottom leads to the player. If that is on the same
+  page, the page stays as it is, with a comment one has begun to write.
+- Menus and the lists of filters close with Escape and with a click beside them.
+- The search button goes to the results where they begin below the screen, as on
+  a phone.
 - Pictures, videos and embedded pages below the first screen load when the
   reader gets near them. Embedded pages without a title get one with the
   name of the site they come from.
@@ -33,3 +38,6 @@
   the cover is still missing: it shows the other size, or no cover.
 - Very long words in names, titles, tags, categories, chapters and captions
   break, so no page can be moved sideways and nothing is cut off.
+- Recordings inside a text have the same form as those of an episode, the
+  transcript keeps off the edge of its field, and a video has its room before the
+  browser knows its size.

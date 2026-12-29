@@ -400,7 +400,7 @@ details[open] > summary::after { rotate: 225deg; translate: 0 .3rem }
 .filters { display: block }
 .filter-form { position: relative }
 .field--search { flex: 1 1 22rem }
-.filter-form > .facets { flex: 1 1 auto }
+.filter-form .facets { flex: 1 1 auto }
 .facets > .field { padding: 0 }
 .facet > summary, .facets > :is(.field--order, .field--reset) { min-height: 4.25rem; padding: .5rem var(--pad) .6rem }
 .facet > summary { display: grid; grid-template-columns: 1fr auto; align-content: start; align-items: center; padding-right: .5rem }
@@ -502,6 +502,8 @@ html[data-dock] body { padding-bottom: 4.5rem }
   & hr { margin: 2em 0; border: 0; border-top: 1px dashed var(--ink) }
   & table { display: block; overflow-x: auto }
   & :is(iframe, video) { display: block; width: 100% }
+  /* Until the browser knows the size of a video it keeps the room for a usual one. */
+  & video { aspect-ratio: auto 16 / 9 }
   & iframe { height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--ink) }
 }
 /* Their first heading is the title field. Bare text cannot carry a width, so the padding of the sheet holds the measure. */
@@ -519,6 +521,12 @@ html[data-dock] body { padding-bottom: 4.5rem }
 }
 :is(code, kbd, samp, pre) { font-family: var(--mono); font-size: .84em }
 .post > .body { max-width: var(--measure); margin-top: 2.5rem }
+
+/* A recording inside a text brings its fields along. Their lists are not lists of the text. */
+.block-audio > .chapters { margin-top: 0 }
+.block-audio .links { padding: 0 }
+.block-audio .chapters ol { padding-left: var(--pad) }
+.block-audio li + li { margin-top: 0 }
 
 /* A picture is glued into its field. */
 .block-image a { display: table; max-width: 100%; padding: .5rem; border: 1px solid var(--ink) }
@@ -563,7 +571,7 @@ html[data-dock] body { padding-bottom: 4.5rem }
 /* What was said: caption and entry, a thousand times */
 .transcript .turns { margin-top: 2rem }
 .transcript-body[aria-busy] { min-height: 100vh }
-.transcript-body > .turns { padding: 0 var(--pad) var(--pad) }
+.transcript-body > .turns-box { padding: 0 var(--pad) var(--pad) }
 .transcript-body > p { padding: .25rem var(--pad) var(--pad) }
 .turn { padding: .7rem 0; border-top: 1px solid var(--rule); content-visibility: auto; contain-intrinsic-size: auto 7rem }
 .turn--same { padding-top: 0 }

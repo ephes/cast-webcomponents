@@ -5,7 +5,7 @@
  *   <cast-search>      updates the list while the reader types, and for filters and paging
  *   <cast-comments>    sends, answers, changes and deletes comments in place
  *   <cast-include>     fetches its content when the <details> around it opens
- *   <cast-menu>        a <details> that closes like a menu
+ *   <cast-menu>        each <details> in it closes like a menu
  *   <cast-appearance>  light, dark or as the system has it
  *   <cast-copy>, <cast-share>
  *
@@ -93,6 +93,16 @@ class CastPages extends HTMLElement {
     if (url.origin !== location.origin || isFile(url.pathname)) return;
     if (url.hash && url.pathname === location.pathname && url.search === location.search) return;
     event.preventDefault();
+    // The title in the dock leads to its player. Where that is on the screen already, so is what the reader has begun to write.
+    if (link.getRootNode().host?.localName === "cast-dock" && url.pathname === location.pathname) {
+      const player = $$("cast-player:not([compact])", this).find(({ active }) => active);
+      if (player) {
+        this.#request?.abort(); // the last click counts, not the page that still loads
+        player.scrollIntoView({ block: "center" });
+        focus(player, { preventScroll: true });
+        return;
+      }
+    }
     this.go(url);
   }
 
@@ -235,7 +245,13 @@ class CastSearch extends HTMLElement {
       this.#timer = setTimeout(() => this.#search(), 300);
     } else if (event.type === "submit") {
       event.preventDefault();
-      this.#search();
+      this.#search().then((done) => {
+        // On a phone the list begins below the filters, and the button would seem to do nothing.
+        const list = $("#paging-area", this);
+        if (!done || list.getBoundingClientRect().top < innerHeight * 0.66) return;
+        list.scrollIntoView();
+        focus(list, { preventScroll: true });
+      });
     } else if (event.type === "click" && plainClick(event)) {
       const link = event.target.closest(".facets a:not(.reset), .paging a");
       if (!link) return;
@@ -261,7 +277,7 @@ class CastSearch extends HTMLElement {
     const url = new URL(form.action);
     // Empty fields do not belong in the address.
     for (const [name, value] of new FormData(form)) if (value) url.searchParams.set(name, value);
-    this.#update(url, { replace: true });
+    return this.#update(url, { replace: true });
   }
 
   async #update(address, options) {
@@ -319,24 +335,30 @@ class CastInclude extends HTMLElement {
 
 /* ---- <cast-menu> ---- */
 
+// On an iPhone a tap on plain text or paper is no click, but it has a "pointerup". Scrolling has none.
+const OUTSIDE = ["click", "pointerup"];
+
 class CastMenu extends HTMLElement {
-  #details = null;
-  #outside = (event) => {
-    if (!this.contains(event.target)) this.#details.open = false;
+  #outside = ({ target }) => {
+    for (const details of $$("details[open]", this)) if (!details.contains(target)) details.open = false;
+  };
+  // On the document: in Safari a click gives the keyboard neither to a summary nor to a radio button.
+  #escape = ({ key }) => {
+    const details = key === "Escape" && $("details[open]", this);
+    if (!details) return;
+    details.open = false;
+    const { activeElement } = document;
+    if (activeElement === document.body || this.contains(activeElement)) $("summary", details).focus();
   };
 
   connectedCallback() {
-    this.#details = $("details", this);
-    document.addEventListener("click", this.#outside);
-    this.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || !this.#details.open) return;
-      this.#details.open = false;
-      $("summary", this).focus();
-    });
+    for (const name of OUTSIDE) document.addEventListener(name, this.#outside);
+    document.addEventListener("keydown", this.#escape);
   }
 
   disconnectedCallback() {
-    document.removeEventListener("click", this.#outside);
+    for (const name of OUTSIDE) document.removeEventListener(name, this.#outside);
+    document.removeEventListener("keydown", this.#escape);
   }
 }
 
