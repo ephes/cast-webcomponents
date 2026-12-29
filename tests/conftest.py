@@ -3,7 +3,6 @@ import json
 import pytest
 from cast import devdata
 from cast.models import Audio, ChapterMark, Contributor, EpisodeContributor
-from playwright.sync_api import sync_playwright
 from wagtail.models import Site
 
 
@@ -46,6 +45,8 @@ def written_post(podcast):
 @pytest.fixture(scope="session")
 def browsers():
     """The engines the tests ask, started once. One that is not installed is an error: ``just install`` gets it."""
+    from playwright.sync_api import sync_playwright  # the other tests run without it
+
     with sync_playwright() as playwright:
         started = {}
 
