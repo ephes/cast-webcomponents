@@ -606,8 +606,10 @@ def test_videos_and_embedded_pages_below_the_first_picture_load_late():
         for html, source in zip(
             rendered_blocks([block_of("html", text) for text in blocks], **context), blocks, strict=True
         ):
-            assert re.sub(r' (loading="lazy"|decoding="async"|fetchpriority="high")', "", html) == source
-            found += [name for name, waits in re.findall(r"<(\w+)( loading=.lazy.)?", html) if waits]
+            assert re.sub(r' (loading="lazy"|decoding="async"|fetchpriority="high"|title="[^"]*")', "", html) == source
+            found += [
+                name for name, waits in re.findall(r'<(\w+)(?: title="[^"]*")?( loading=.lazy.)?', html) if waits
+            ]
         return found
 
     post = {"render_detail": True}
@@ -625,11 +627,33 @@ def test_videos_and_embedded_pages_below_the_first_picture_load_late():
 @pytest.mark.parametrize(
     "html",
     [
-        '<iframe loading="eager" src="a">',
-        """<iframe loading="lazy" srcdoc="<img src='x'>"></iframe>""",
+        '<iframe title="Map" loading="eager" src="a">',
+        """<iframe title="Note" loading="lazy" srcdoc="<img src='x'>"></iframe>""",
         '<script>const a = "<img src=x>"</script>',
         "<!-- <video poster=x> -->",
     ],
 )
 def test_what_says_how_it_loads_stays(html):
     assert rendered_blocks([block_of("html", html)], render_detail=True) == [html]
+
+
+@pytest.mark.parametrize(
+    ("attributes", "title"),
+    [
+        ('src="https://maps.example/a?b=1&amp;c=2" width="100%"', "Embedded page from maps.example"),
+        ("src=//maps.example/a title=''", "Embedded page from maps.example"),
+        ('src="/map.html"', "Embedded page"),
+        ("""srcdoc="<p title='x'>Hi</p>\"""", "Embedded page"),
+        ('src="https://[broken"', "Embedded page"),
+        ('src="https://maps.example/" title="Way to the studio"', None),
+        ('src="https://maps.example/" aria-label="Way to the studio"', None),
+    ],
+)
+def test_embedded_pages_have_a_name(attributes, title):
+    (html,) = rendered_blocks([block_of("html", f"<iframe {attributes}></iframe>")], render_detail=True)
+    given = f' title="{title}"' if title else ""
+    assert html == f'<iframe{given} loading="lazy" {attributes}></iframe>'
+    if title:
+        with translation.override("de"):
+            german = rendered_blocks([block_of("html", f"<iframe {attributes}></iframe>")])[0]
+        assert ' title="Eingebettete Seite' in german

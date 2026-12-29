@@ -326,6 +326,22 @@ def name_picture_links(html: str) -> str:
     return LINK.sub(named, html)
 
 
+ATTRIBUTE = re.compile(r"""([^\s"'>/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?""")
+
+
+def frame_title(attributes: str) -> str:
+    """The attribute that names an embedded page after the site it comes from, or ``""`` if it has a name."""
+    given = {name.lower(): unescape(value.strip("\"'")).strip() for name, value in ATTRIBUTE.findall(attributes)}
+    if any(given.get(name) for name in ("title", "aria-label", "aria-labelledby")):
+        return ""
+    try:
+        host = urlsplit(given.get("src", "")).hostname
+    except ValueError:  # not an address
+        host = None
+    title = _("Embedded page from %(host)s") % {"host": host} if host else _("Embedded page")
+    return format_html(' title="{}"', title)
+
+
 def has_player(context: Context) -> bool:
     """Whether a player stands above the text, so that no picture of the text is on the first screen."""
     return bool(getattr(getattr(context["page"], "specific", context["page"]), "podcast_audio", None))
@@ -375,12 +391,14 @@ def cast_webcomponents_block(context: Context, block: Any) -> str:
         if not name:
             return match[0]
         first = not seen["any"]
-        if name != "iframe":
+        # New attributes stand before the address, or the browser may ask for it first.
+        tag = f"<{match['name']}"
+        if name == "iframe":
+            tag += frame_title(match["rest"])
+        else:
             seen["any"] = True
         if LOADING.search(match["rest"]):
-            return match[0]
-        # Before the address, or the browser may ask for it first.
-        tag = f"<{match['name']}"
+            return tag + match["rest"]
         if name == "img":
             first, seen["img"] = not seen["img"], True
             return tag + (' fetchpriority="high"' if first else ' loading="lazy" decoding="async"') + match["rest"]

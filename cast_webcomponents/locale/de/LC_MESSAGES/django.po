@@ -449,6 +449,15 @@ msgid "Open image"
 msgstr "Bild öffnen"
 
 #: templatetags/cast_webcomponents.py
+#, python-format
+msgid "Embedded page from %(host)s"
+msgstr "Eingebettete Seite von %(host)s"
+
+#: templatetags/cast_webcomponents.py
+msgid "Embedded page"
+msgstr "Eingebettete Seite"
+
+#: templatetags/cast_webcomponents.py
 msgid "Categories"
 msgstr "Kategorien"
 

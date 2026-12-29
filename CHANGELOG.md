@@ -14,7 +14,8 @@
   description in the head are those of the page that is shown. A slow page
   announces itself with a line at the top.
 - Pictures, videos and embedded pages below the first screen load when the
-  reader gets near them.
+  reader gets near them. Embedded pages without a title get one with the
+  name of the site they come from.
 - Comments with replies, and changing and deleting one's own.
 - Light and dark appearance, English and German.
 - Reading, searching, filtering, commenting and listening work without
