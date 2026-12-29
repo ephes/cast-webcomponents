@@ -10,6 +10,10 @@
   to put their player elsewhere.
 - One player for the whole site that keeps running between pages. A link to a
   time (`?t=`) moves it there as well if that episode is already running.
+- If an audio file is missing or damaged, the player goes on with the next format
+  at the same place. If none can be played, or the connection breaks later, it
+  says so, and play tries again from where it stopped. This also happens after
+  20 seconds without any data.
 - Going to the next page keeps the keyboard's place, and the address and
   description in the head are those of the page that is shown. A slow page
   announces itself with a line at the top.

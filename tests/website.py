@@ -22,11 +22,16 @@ from django.test import Client
 
 
 class Website:
-    """``address`` is where it answers; ``delay`` slows down the pages, in seconds."""
+    """``address`` is where it answers; ``delay`` slows down the pages, in seconds.
+
+    ``cut`` is the byte of a recording at which the line breaks. Only its last bytes, where Safari looks
+    for the end of the file, can still be had.
+    """
 
     def __init__(self) -> None:
         self.address = ""
         self.delay = 0.0
+        self.cut: int | None = None
 
 
 @contextmanager
@@ -49,15 +54,29 @@ def serve() -> Iterator[Website]:
                 self.close_connection = True
 
         def file(self, path: Path) -> None:
+            if not path.is_file():
+                return self.answer(404, {"Content-Type": "text/plain"}, b"Not found")
             body = path.read_bytes()
             kind = "audio/wav" if body.startswith(b"RIFF") else mimetypes.guess_type(path.name)[0]
             headers = {"Content-Type": kind or "application/octet-stream", "Accept-Ranges": "bytes"}
             if match := re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", "")):
                 first, last = int(match[1]), min(int(match[2] or len(body)), len(body) - 1)
                 headers["Content-Range"] = f"bytes {first}-{last}/{len(body)}"
+                if website.cut and body.startswith(b"RIFF") and first < len(body) - 20_000 and last >= website.cut:
+                    return self.break_off(headers, body[first : website.cut], last + 1 - first)
                 self.answer(206, headers, body[first : last + 1])
             else:
                 self.answer(200, headers, body)
+
+        def break_off(self, headers: dict[str, str], body: bytes, promised: int) -> None:
+            self.close_connection = True
+            if body:
+                self.send_response(206)
+                for name, value in {**headers, "Content-Length": str(promised)}.items():
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(body)
+                time.sleep(1)  # Safari drops what it has if the line breaks at once
 
         def page(self) -> None:
             time.sleep(website.delay)

@@ -4,6 +4,7 @@ import io
 import re
 import wave
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from cast import devdata
@@ -184,6 +185,94 @@ def test_the_sound_goes_on_with_the_next_page(page, site):
     before = position(page)
     page.wait_for_function(f"{DECK}.position > {before}")
     expect(page.locator("cast-dock")).to_be_visible()
+
+
+MESSAGE = "The audio could not be loaded. Press play to try again."
+
+
+@pytest.fixture
+def files(site):
+    """The two files of the episode, in the order in which the player tries them."""
+    audio = Audio.objects.get(title="Test audio")
+    audio.m4a = silence(LENGTH)
+    audio.save(duration=False, cache_file_sizes=False)
+    return [Path(audio.m4a.path), Path(audio.mp3.path)]
+
+
+def damage(path):
+    path.write_bytes(b"damaged" * 1000)
+
+
+def source(page):
+    return page.evaluate(f"{DECK}.audio.src.split('/').pop()")
+
+
+def failed(page):
+    """Player and bar say that it did not work, and the button offers another try."""
+    for player in (PLAYER, "cast-dock"):
+        expect(page.locator(player)).to_have_attribute("state", "error")
+        expect(page.locator(f"{player} [role=alert]")).to_have_text(MESSAGE)
+        expect(page.locator(f"{player} [role=alert]")).to_be_visible()
+        expect(page.locator(f"{player} .play")).to_have_attribute("aria-label", "Play")
+
+
+# The files come before the page: the database is not at hand any more once the browser runs.
+@pytest.mark.parametrize("spoil", [Path.unlink, damage])
+def test_the_second_file_steps_in_for_the_first(files, page, site, spoil):
+    spoil(files[0])
+    page.goto(f"{site.episode}&t=120")
+    page.evaluate(f"{DECK}.addEventListener('change', () => {{ window.failed ||= {DECK}.state === 'error' }})")
+    play(page)
+    assert source(page) == files[1].name
+    assert 120 <= position(page) < 125
+    assert not page.evaluate("window.failed")
+    page.locator(f"{PLAYER} .play").click()
+    expect(page.locator(PLAYER)).to_have_attribute("state", "paused")
+
+
+def test_the_second_file_waits_if_the_listener_has_paused(files, page, site):
+    files[0].unlink()
+    page.goto(f"{site.episode}&t=120")
+    page.locator(PLAYER).evaluate("player => { player.play(); player.pause() }")
+    page.wait_for_timeout(800)
+    assert page.evaluate(f"[{DECK}.state, {DECK}.audio.paused]") == ["paused", True]
+    play(page)
+    assert 120 <= position(page) < 125
+
+
+def test_no_file_can_be_played(files, page, site):
+    damage(files[0])
+    files[1].unlink()
+    page.goto(f"{site.episode}&t=120")
+    page.locator(f"{PLAYER} .play").click()
+    failed(page)
+    files[1].write_bytes(silence(LENGTH).read())
+    play(page)
+    expect(page.locator(f"{PLAYER} [role=alert]")).to_be_hidden()
+    assert 120 <= position(page) < 125
+
+
+# Safari tells the first one as "waiting", the second one not at all.
+@pytest.mark.parametrize("start", [147, 47])
+def test_the_line_breaks_while_it_plays(files, page, site, start):
+    site.cut = (start + 5) * 8000
+    page.clock.install()
+    page.goto(f"{site.episode}&t={start}")
+    play(page)
+    stopped = None
+    while stopped != position(page):
+        stopped = position(page)
+        page.wait_for_timeout(700)
+    page.clock.fast_forward(21000)
+    failed(page)
+    stopped = position(page)
+    assert start <= stopped < start + 7
+    # The other file is for the beginning only: here the listener decides.
+    assert source(page) == files[0].name
+    site.cut = None
+    play(page)
+    assert stopped - 1 <= position(page) < stopped + 5
+    assert source(page) == files[0].name
 
 
 # Pages

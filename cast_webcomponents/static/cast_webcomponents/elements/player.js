@@ -116,6 +116,10 @@ const escape = (text) => String(text).replace(/[&<>"']/g, (char) => `&#${char.ch
 const fill = (markup, values) =>
   markup.replace(/\n\s*/g, "").replace(/%(\w+)%/g, (match, name) => escape(values[name] ?? ""));
 
+// Safari gives up on a broken connection without an "error", and may even say "playing" then. So many
+// milliseconds in which no data comes and the recording stands still count as one.
+const PATIENCE = 20000;
+
 /* ---- The deck: one <audio> for all players of a page. Tells them with a "change" event. ---- */
 
 class Deck extends EventTarget {
@@ -124,6 +128,9 @@ class Deck extends EventTarget {
   state = "idle";
   // Before the metadata has arrived, the wanted time waits here.
   #pending = null;
+  // The files to try if the present one fails. None once it has played: then the reader decides.
+  #others = [];
+  #timer;
   #saved = 0;
 
   constructor() {
@@ -138,13 +145,17 @@ class Deck extends EventTarget {
       }
       this.#changed();
     });
-    on("playing", () => this.#changed("playing"));
+    on("playing", () => {
+      this.#others = [];
+      this.#changed("playing");
+    });
     on("waiting", () => this.#changed("loading"));
     on("pause", () => {
       this.#save();
       this.#changed(this.state === "error" ? "error" : "paused");
     });
-    on("error", () => this.item && this.#changed("error"));
+    on("progress", () => this.#wait());
+    on("error", () => this.item && this.#fail());
     on("ended", () => {
       store.set(positionKey(this.item.key), null);
       this.#changed("paused");
@@ -181,8 +192,8 @@ class Deck extends EventTarget {
     // While it runs, no "playing" event would come to end the loading.
     if (this.audio.paused) this.#changed("loading");
     this.audio.play().catch((error) => {
-      // A newer load or pause interrupts play(); only a real failure is worth a message.
-      if (error.name !== "AbortError") this.#changed(error.name === "NotAllowedError" ? "paused" : "error");
+      // A newer load or pause interrupts play(), and a file that fails has its "error" event.
+      if (error.name === "NotAllowedError") this.#changed("paused");
     });
   }
 
@@ -217,9 +228,8 @@ class Deck extends EventTarget {
   #load(item, at) {
     this.#save();
     this.item = item;
-    const source = item.sources.find((entry) => !entry.type || this.audio.canPlayType(entry.type)) || item.sources[0];
-    this.#pending = at;
-    this.audio.src = source.src;
+    const playable = item.sources.filter((entry) => !entry.type || this.audio.canPlayType(entry.type));
+    this.#open(playable.length ? playable : item.sources, at);
     this.audio.playbackRate = this.audio.defaultPlaybackRate = savedRate();
     if ("mediaSession" in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -230,6 +240,30 @@ class Deck extends EventTarget {
     }
   }
 
+  #open([source, ...others], at) {
+    this.#others = others;
+    this.#pending = at;
+    this.audio.src = source.src;
+  }
+
+  #fail() {
+    if (this.#others.length) {
+      this.#open(this.#others, this.position);
+      if (this.running) this.play();
+    } else {
+      this.#changed("error");
+      // Otherwise it would go on by itself if the data came after all.
+      this.audio.pause();
+    }
+  }
+
+  #wait() {
+    clearTimeout(this.#timer);
+    if (!this.running) return;
+    const { currentTime } = this.audio;
+    this.#timer = setTimeout(() => (this.audio.currentTime === currentTime ? this.#fail() : this.#wait()), PATIENCE);
+  }
+
   #save() {
     if (!this.item || this.#pending !== null || this.audio.ended) return;
     this.#saved = this.audio.currentTime;
@@ -238,6 +272,7 @@ class Deck extends EventTarget {
 
   #changed(state = this.state) {
     this.state = state;
+    this.#wait();
     this.dispatchEvent(new Event("change"));
   }
 }

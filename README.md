@@ -20,7 +20,8 @@ What you get:
 - **A player that keeps running** while you move through the site. It has
   chapters, playback speed, a saved position per episode, media keys, and links
   that start at a time (`?t=754`). Chapters and transcript lines jump to their
-  place in the recording.
+  place in the recording. If an audio file cannot be loaded, the player takes the
+  next format, and says so when none is left.
 - **Transcripts** are loaded when you open them. The page merges the short
   segments of a speaker into paragraphs.
 - **Galleries** open on the whole screen, with arrow keys, swipes and captions.
