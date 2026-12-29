@@ -9,6 +9,7 @@ import pytest
 from cast import devdata
 from cast.models import Audio, ChapterMark
 from django.core.files.base import ContentFile
+from django_comments.signals import comment_will_be_posted
 from playwright.sync_api import expect
 
 from .website import serve
@@ -163,6 +164,16 @@ def test_link_to_a_place_in_the_running_episode(page, site):
     page.go_back()
     page.wait_for_selector(PLAYER)
     assert position(page) >= 400
+    # Neither if the page has to be fetched again.
+    follow(page, f"{site.list}&o=visible_date")
+    page.reload()
+    page.wait_for_function("!!customElements.get('cast-player')")
+    page.locator(f".entry:has(a[href*='{site.episode_path}']) .play").click()
+    running(page)
+    page.evaluate(f"{DECK}.seek(500)")
+    page.go_back()
+    page.wait_for_selector(PLAYER)
+    assert position(page) >= 500
 
 
 def test_the_sound_goes_on_with_the_next_page(page, site):
@@ -262,6 +273,31 @@ def test_focus_after_paging(page, site):
     page.keyboard.press("Enter")
     page.wait_for_url("**page=2**")
     page.wait_for_function("document.activeElement.id === 'paging-area'")
+
+
+@pytest.mark.parametrize("held", [False, True])
+def test_focus_when_others_comment_as_well(page, site, client, held):
+    page.goto(site.episode)
+    html = client.get(f"{site.episode_path}?theme=webcomponents").content.decode()
+    form = html[html.index('<form id="comment-form"') :]
+    fields = dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', form))
+    action = re.search(r'action="([^"]+)"', form)[1]
+    assert client.post(action, {**fields, "name": "Mara", "comment": "I was first."}).status_code == 302
+    page.locator("#comment-form [name=name]").fill("Priya")
+    page.locator("#comment-form [name=comment]").fill("Good episode.")
+
+    def moderate(comment, **kwargs):
+        comment.is_public = not held
+
+    comment_will_be_posted.connect(moderate)
+    try:
+        page.get_by_role("button", name="Send comment").click()
+        expect(page.locator(".comment", has_text="I was first.")).to_have_count(1)
+    finally:
+        comment_will_be_posted.disconnect(moderate)
+    expected = "once it is approved" if held else "Good episode."
+    page.wait_for_function("text => document.activeElement.textContent.includes(text)", arg=expected)
+    assert page.evaluate("document.activeElement.matches('.comment, [role=status]')")
 
 
 def test_focus_after_comments(page, site):

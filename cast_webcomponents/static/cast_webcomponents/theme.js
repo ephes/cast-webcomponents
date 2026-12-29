@@ -133,6 +133,11 @@ class CastPages extends HTMLElement {
     entry = number;
     const page = kept.get(number) ?? (await this.#fetch(new URL(location.href)));
     if (!page || entry !== number) return;
+    // Only a link moves a running recording to the time in the address, not the way back.
+    const running = globalThis[Symbol.for("cast.deck")]?.item?.key;
+    for (const player of $$("cast-player[from-address]", page.sheet)) {
+      if (player.getAttribute("key") === running) player.removeAttribute("from-address");
+    }
     // It is live again, and what the reader does to it now may belong to another entry.
     kept.delete(number);
     this.#show(page);
@@ -419,11 +424,10 @@ class CastComments extends HTMLElement {
       const page = parse(await response.text());
       const updated = $("cast-comments", page);
       if (response.ok && updated) {
-        const before = new Set($$(".comment", this).map(({ id }) => id));
         this.replaceWith(updated);
-        // The new comment, or the note that it waits for approval.
-        const added = $$(".comment", updated).find(({ id }) => !before.has(id));
-        focus(added ?? $("[role=status], #comments-title", updated));
+        // The new comment, or the note that it waits for approval. The address of the answer names it.
+        const added = document.getElementById(`c${new URL(response.url).searchParams.get("c")}`);
+        focus(added ?? $("[role=status]", updated) ?? $("#comments-title", updated));
         return;
       }
       const found = $$(".errorlist li", page).map((item) => item.textContent.trim());
