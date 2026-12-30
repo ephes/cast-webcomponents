@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import cast
 import django
 import pytest
-from cast import devdata
+from cast import devdata, filters
 from cast.models import ChapterMark, Episode, NewsletterSettings
 from cast.models.theme import get_required_template_names, get_template_base_dir_choices
 from django.core.cache import cache
@@ -152,6 +152,24 @@ def test_search_and_filters_work_as_links_and_as_a_form(client, podcast):
     html = page_of(client.get(blog.url, {"search": "nothing-has-this-word"}))
     assert "No entries match" in html
     assert 'value="nothing-has-this-word"' in html
+
+
+@pytest.mark.parametrize("newest_first", [True, False])
+def test_months_begin_with_the_newest_in_every_django_cast(client, podcast, monkeypatch, newest_first):
+    """django-cast listed the oldest month first until it changed its order during 0.2.71."""
+
+    def choices(counts):
+        months = sorted(counts.items(), reverse=newest_first)
+        return [(f"{month:%Y-%m}", f"{month:%Y-%m} ({count})") for month, count in months]
+
+    monkeypatch.setattr(filters.DateFacetFilter, "transform_facet_counts_to_choices", staticmethod(choices))
+    blog, episode, _audio = podcast
+    for number, (year, month) in enumerate([(2024, 2), (2023, 11), (2024, 10)], start=20):
+        post = devdata.create_post(blog=blog, num=number)
+        post.visible_date = episode.visible_date.replace(year=year, month=month, day=3)
+        post.save()
+    months = re.findall(r'<a class="tick" href="\?date_facets=([\d-]+)">', page_of(client.get(blog.url)))
+    assert months == [f"{episode.visible_date:%Y-%m}", "2024-10", "2024-02", "2023-11"]
 
 
 def test_filter_stays_when_the_search_finds_nothing_under_it(client, podcast):

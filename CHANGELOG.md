@@ -32,6 +32,8 @@
   a comment is being sent or a change is being saved stays in its form, and a
   comment can also be sent from a page that has been open for hours. Whoever goes
   to another page before the answer comes finds the right comments on both.
+- The filter by month begins with the newest month, in whichever order django-cast
+  lists them.
 - Light and dark appearance, English and German.
 - Reading, searching, filtering, commenting and listening work without
   JavaScript.

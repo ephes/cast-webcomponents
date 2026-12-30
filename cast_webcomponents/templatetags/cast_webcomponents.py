@@ -611,7 +611,8 @@ def cast_webcomponents_facets(context: Context, filterset: Any) -> list[dict[str
                 }
             )
         if name == "date_facets":
-            options.reverse()  # newest first
+            # The newest month first, in whichever order django-cast lists them.
+            options.sort(key=lambda option: option["value"], reverse=True)
         else:
             options.sort(key=lambda option: (-(option["count"] or 0), option["label"].lower()))
         if active and not any(option["selected"] for option in options):
